@@ -161,4 +161,61 @@ class DynamicQrServiceTest {
         assertThrows(QrExpiredException.class, () ->
                 dynamicQrService.verifyStudentScan(request, "student"));
     }
+
+    @Test
+    @DisplayName("6. generateRollingQr with custom teacher-configured TTL (60s) should register 60s nonce")
+    void testGenerateRollingQr_withCustomValidity_shouldUseCustomTtl() {
+        Long sessionId = 101L;
+        int customTtl = 60;
+
+        when(qrCryptoService.generateSignature(eq(sessionId), eq("CS-101"), anyLong(), anyString(), eq(customTtl)))
+                .thenReturn("mocked-hmac-sig-60");
+        when(qrCryptoService.encodePayloadToString(any(DynamicQrPayload.class)))
+                .thenReturn("encoded-url-safe-token-60");
+
+        GenerateQrResponse response = dynamicQrService.generateRollingQr(sessionId, customTtl);
+
+        assertNotNull(response);
+        assertEquals(60, response.getExpiresInSeconds());
+        verify(qrNonceService, times(1)).registerNonce(anyString(), eq(sessionId), eq(60L));
+    }
+
+    @Test
+    @DisplayName("7. generateRollingQr with out-of-bounds TTL (<15s or >900s) should throw InvalidQrException")
+    void testGenerateRollingQr_outOfBoundsValidity_shouldThrowInvalidQrException() {
+        assertThrows(InvalidQrException.class, () -> dynamicQrService.generateRollingQr(101L, 5));
+        assertThrows(InvalidQrException.class, () -> dynamicQrService.generateRollingQr(101L, 901));
+    }
+
+    @Test
+    @DisplayName("8. verifyStudentScan with 60s teacher-configured TTL should succeed at 30s elapsed")
+    void testVerifyStudentScan_withCustom60sTtl_shouldSucceedAt30s() {
+        Long sessionId = 101L;
+        String nonce = UUID.randomUUID().toString();
+        long thirtySecondsAgo = Instant.now().getEpochSecond() - 30;
+
+        VerifyQrRequest request = VerifyQrRequest.builder()
+                .sessionId(sessionId)
+                .qrToken("valid-60s-token")
+                .deviceUuid("uuid-123")
+                .build();
+
+        DynamicQrPayload payload = DynamicQrPayload.builder()
+                .sessionId(sessionId)
+                .courseCode("CS-101")
+                .timestamp(thirtySecondsAgo)
+                .ttlSeconds(60)
+                .nonce(nonce)
+                .signature("sig")
+                .build();
+
+        when(qrCryptoService.decodePayloadFromString("valid-60s-token")).thenReturn(payload);
+        when(qrCryptoService.verifySignature(payload)).thenReturn(true);
+
+        VerifyQrResponse response = dynamicQrService.verifyStudentScan(request, "sokha_student");
+
+        assertNotNull(response);
+        assertTrue(response.isVerified());
+        verify(qrNonceService, times(1)).validateAndConsumeNonce(nonce);
+    }
 }

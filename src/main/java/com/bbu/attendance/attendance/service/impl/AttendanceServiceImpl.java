@@ -97,10 +97,11 @@ public class AttendanceServiceImpl implements AttendanceService {
             throw new InvalidQrException("ការផ្ទៀងផ្ទាត់ហត្ថលេខាឌីជីថលបានបរាជ័យ! QR ត្រូវបានគេកែបន្លំ។");
         }
 
-        // ជំហានទី ៤៖ Dynamic QR Time-to-Live Verification (១៥ វិនាទី)
+        // ជំហានទី ៤៖ Dynamic QR Time-to-Live Verification (តាមការកំណត់របស់គ្រូ ឬ Default)
+        int effectiveValidity = (payload.getTtlSeconds() != null) ? payload.getTtlSeconds() : validitySeconds;
         long currentSec = Instant.now().getEpochSecond();
-        if ((currentSec - payload.getTimestamp()) > (validitySeconds + clockSkewSeconds)) {
-            throw new QrExpiredException("កូដ QR នេះបានផុតកំណត់សុពលភាពហើយ (> ១៥ វិនាទី)!");
+        if ((currentSec - payload.getTimestamp()) > (effectiveValidity + clockSkewSeconds)) {
+            throw new QrExpiredException("កូដ QR នេះបានផុតកំណត់សុពលភាពហើយ (> " + effectiveValidity + " វិនាទី)!");
         }
 
         // ជំហានទី ៥៖ Redis Nonce Atomic Burn (Anti-Replay Attack Guard)

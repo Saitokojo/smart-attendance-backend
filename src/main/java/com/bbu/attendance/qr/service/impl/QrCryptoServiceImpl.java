@@ -31,8 +31,15 @@ public class QrCryptoServiceImpl implements QrCryptoService {
 
     @Override
     public String generateSignature(Long sessionId, String courseCode, long timestamp, String nonce) {
+        return generateSignature(sessionId, courseCode, timestamp, nonce, null);
+    }
+
+    @Override
+    public String generateSignature(Long sessionId, String courseCode, long timestamp, String nonce, Integer ttlSeconds) {
         try {
-            String data = sessionId + ":" + courseCode + ":" + timestamp + ":" + nonce;
+            String data = (ttlSeconds == null)
+                    ? sessionId + ":" + courseCode + ":" + timestamp + ":" + nonce
+                    : sessionId + ":" + courseCode + ":" + timestamp + ":" + nonce + ":" + ttlSeconds;
             Mac mac = Mac.getInstance(HMAC_ALGORITHM);
             SecretKeySpec secretKeySpec = new SecretKeySpec(secretKey.getBytes(StandardCharsets.UTF_8), HMAC_ALGORITHM);
             mac.init(secretKeySpec);
@@ -53,7 +60,8 @@ public class QrCryptoServiceImpl implements QrCryptoService {
                 payload.getSessionId(),
                 payload.getCourseCode(),
                 payload.getTimestamp(),
-                payload.getNonce()
+                payload.getNonce(),
+                payload.getTtlSeconds()
         );
         return MessageDigest.isEqual(
                 expected.getBytes(StandardCharsets.UTF_8),

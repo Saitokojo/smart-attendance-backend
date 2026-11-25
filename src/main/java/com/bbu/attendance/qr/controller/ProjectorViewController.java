@@ -31,8 +31,12 @@ public class ProjectorViewController {
 
     @GetMapping("/{sessionId}")
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
-    public ResponseEntity<ApiResponse<ProjectorQrResponse>> getProjectorQr(@PathVariable Long sessionId) {
-        GenerateQrResponse qr = dynamicQrService.generateRollingQr(sessionId);
+    public ResponseEntity<ApiResponse<ProjectorQrResponse>> getProjectorQr(
+            @PathVariable Long sessionId,
+            @RequestParam(required = false) Integer ttlSeconds) {
+        GenerateQrResponse qr = (ttlSeconds == null)
+                ? dynamicQrService.generateRollingQr(sessionId)
+                : dynamicQrService.generateRollingQr(sessionId, ttlSeconds);
         String base64Image = qrCodeImageGenerator.generateBase64QrImage(qr.getQrToken(), 450, 450);
 
         ProjectorQrResponse response = ProjectorQrResponse.builder()
@@ -42,7 +46,7 @@ public class ProjectorViewController {
                 .qrBase64Image(base64Image)
                 .qrToken(qr.getQrToken())
                 .countdownSeconds(qr.getExpiresInSeconds())
-                .refreshIntervalMs(15000L)
+                .refreshIntervalMs(qr.getExpiresInSeconds() * 1000L)
                 .build();
 
         return ResponseEntity.ok(ApiResponse.success("Projector QR payload retrieved", response));

@@ -12,9 +12,17 @@ public interface DynamicQrService {
 
     /**
      * Generates a new cryptographically signed dynamic QR token for the specified classroom session.
-     * Registers the random nonce into Redis with 15 seconds TTL.
+     * Registers the random nonce into Redis with configured default TTL.
      */
     GenerateQrResponse generateRollingQr(Long sessionId);
+
+    /**
+     * Generates a new cryptographically signed dynamic QR token with a teacher-configured validity duration.
+     *
+     * @param sessionId the active classroom session ID
+     * @param customValiditySeconds optional custom TTL in seconds (15 to 300s)
+     */
+    GenerateQrResponse generateRollingQr(Long sessionId, Integer customValiditySeconds);
 
     /**
      * Verifies student's scanned QR token against cryptographic signature and Redis nonce.

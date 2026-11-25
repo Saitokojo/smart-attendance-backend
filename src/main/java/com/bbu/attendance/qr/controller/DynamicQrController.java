@@ -26,8 +26,12 @@ public class DynamicQrController {
 
     @GetMapping("/session/{sessionId}/generate")
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
-    public ResponseEntity<ApiResponse<GenerateQrResponse>> generateQr(@PathVariable Long sessionId) {
-        GenerateQrResponse response = dynamicQrService.generateRollingQr(sessionId);
+    public ResponseEntity<ApiResponse<GenerateQrResponse>> generateQr(
+            @PathVariable Long sessionId,
+            @RequestParam(required = false) Integer ttlSeconds) {
+        GenerateQrResponse response = (ttlSeconds == null)
+                ? dynamicQrService.generateRollingQr(sessionId)
+                : dynamicQrService.generateRollingQr(sessionId, ttlSeconds);
         return ResponseEntity.ok(ApiResponse.success("Dynamic QR generated successfully", response));
     }
 

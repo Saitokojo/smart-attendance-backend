@@ -10,6 +10,11 @@ public interface QrCryptoService {
     String generateSignature(Long sessionId, String courseCode, long timestamp, String nonce);
 
     /**
+     * Generates an HMAC-SHA256 digital signature including custom QR validity duration (TTL).
+     */
+    String generateSignature(Long sessionId, String courseCode, long timestamp, String nonce, Integer ttlSeconds);
+
+    /**
      * Verifies the cryptographic signature of the payload using constant-time comparison.
      */
     boolean verifySignature(DynamicQrPayload payload);

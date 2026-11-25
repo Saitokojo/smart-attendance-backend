@@ -30,6 +30,9 @@ public class DynamicQrServiceImpl implements DynamicQrService {
     private final QrCryptoService qrCryptoService;
     private final QrNonceService qrNonceService;
 
+    private static final int MIN_VALIDITY_SECONDS = 15;
+    private static final int MAX_VALIDITY_SECONDS = 900; // Up to 15 minutes
+
     @Value("${app.qr.validity-seconds:15}")
     private int validitySeconds;
 
@@ -38,35 +41,56 @@ public class DynamicQrServiceImpl implements DynamicQrService {
 
     @Override
     public GenerateQrResponse generateRollingQr(Long sessionId) {
+        return generateRollingQr(sessionId, null);
+    }
+
+    @Override
+    public GenerateQrResponse generateRollingQr(Long sessionId, Integer customValiditySeconds) {
+        int effectiveValidity = resolveEffectiveValidity(customValiditySeconds);
         long now = Instant.now().getEpochSecond();
         String nonce = UUID.randomUUID().toString();
         String courseCode = "CS-" + sessionId; // Dynamic course identifier
 
-        String signature = qrCryptoService.generateSignature(sessionId, courseCode, now, nonce);
+        String signature = (customValiditySeconds == null)
+                ? qrCryptoService.generateSignature(sessionId, courseCode, now, nonce)
+                : qrCryptoService.generateSignature(sessionId, courseCode, now, nonce, effectiveValidity);
 
         DynamicQrPayload payload = DynamicQrPayload.builder()
                 .sessionId(sessionId)
                 .courseCode(courseCode)
                 .timestamp(now)
+                .ttlSeconds(customValiditySeconds == null ? null : effectiveValidity)
                 .nonce(nonce)
                 .signature(signature)
                 .build();
 
         String token = qrCryptoService.encodePayloadToString(payload);
 
-        // Register Nonce in Redis with exact TTL 15s
-        qrNonceService.registerNonce(nonce, sessionId, validitySeconds);
+        // Register Nonce in Redis with exact teacher-configured or default TTL
+        qrNonceService.registerNonce(nonce, sessionId, effectiveValidity);
 
-        log.info("Generated Dynamic QR Token for Session {} with Nonce {}", sessionId, nonce);
+        log.info("Generated Dynamic QR Token for Session {} with Nonce {} (TTL={}s)", sessionId, nonce, effectiveValidity);
 
         return GenerateQrResponse.builder()
                 .qrToken(token)
                 .sessionId(sessionId)
                 .courseCode(courseCode)
                 .generatedAt(now)
-                .expiresInSeconds(validitySeconds)
+                .expiresInSeconds(effectiveValidity)
                 .nonce(nonce)
                 .build();
+    }
+
+    private int resolveEffectiveValidity(Integer customValiditySeconds) {
+        if (customValiditySeconds == null) {
+            return validitySeconds;
+        }
+        if (customValiditySeconds < MIN_VALIDITY_SECONDS || customValiditySeconds > MAX_VALIDITY_SECONDS) {
+            throw new InvalidQrException(
+                    "រយៈពេលសុពលភាព QR ត្រូវតែនៅចន្លោះពី " + MIN_VALIDITY_SECONDS + " ទៅ " + MAX_VALIDITY_SECONDS + " វិនាទី!"
+            );
+        }
+        return customValiditySeconds;
     }
 
     @Override
@@ -83,10 +107,11 @@ public class DynamicQrServiceImpl implements DynamicQrService {
             throw new InvalidQrException("Cryptographic signature check failed! QR has been tampered with.");
         }
 
-        // 3. Timestamp Window Verification (TTL + Allowed Skew)
+        // 3. Timestamp Window Verification (Teacher-configured or default TTL + Allowed Skew)
+        int effectiveValidity = (payload.getTtlSeconds() != null) ? payload.getTtlSeconds() : validitySeconds;
         long currentSec = Instant.now().getEpochSecond();
-        if ((currentSec - payload.getTimestamp()) > (validitySeconds + clockSkewSeconds)) {
-            throw new QrExpiredException("QR Token timestamp has expired (> 15s)");
+        if ((currentSec - payload.getTimestamp()) > (effectiveValidity + clockSkewSeconds)) {
+            throw new QrExpiredException("QR Token timestamp has expired (> " + effectiveValidity + "s)");
         }
 
         // 4. Redis Nonce Consumption (Single-Use Anti-Replay Guard)

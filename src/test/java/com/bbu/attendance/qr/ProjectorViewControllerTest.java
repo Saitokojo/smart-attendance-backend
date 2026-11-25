@@ -57,7 +57,7 @@ class ProjectorViewControllerTest {
         when(qrCodeImageGenerator.generateBase64QrImage("test-qr-token", 450, 450))
                 .thenReturn("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA...");
 
-        ResponseEntity<ApiResponse<ProjectorQrResponse>> entity = projectorViewController.getProjectorQr(sessionId);
+        ResponseEntity<ApiResponse<ProjectorQrResponse>> entity = projectorViewController.getProjectorQr(sessionId, null);
 
         assertNotNull(entity);
         assertTrue(entity.getStatusCode().is2xxSuccessful());
@@ -98,5 +98,29 @@ class ProjectorViewControllerTest {
         assertNotNull(entity.getBody());
         assertEquals(1, entity.getBody().getData().size());
         assertEquals("sokha_student", entity.getBody().getData().get(0).getStudentUsername());
+    }
+
+    @Test
+    @DisplayName("3. getProjectorQr with custom ttlSeconds=60 should return 60s countdown and 60000ms refresh")
+    void testGetProjectorQr_withCustomTtl_shouldReturnCustomCountdown() {
+        Long sessionId = 101L;
+
+        GenerateQrResponse qr = GenerateQrResponse.builder()
+                .sessionId(sessionId)
+                .qrToken("test-qr-token-60")
+                .expiresInSeconds(60)
+                .build();
+
+        when(dynamicQrService.generateRollingQr(sessionId, 60)).thenReturn(qr);
+        when(qrCodeImageGenerator.generateBase64QrImage("test-qr-token-60", 450, 450))
+                .thenReturn("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA...");
+
+        ResponseEntity<ApiResponse<ProjectorQrResponse>> entity = projectorViewController.getProjectorQr(sessionId, 60);
+
+        assertNotNull(entity);
+        assertTrue(entity.getStatusCode().is2xxSuccessful());
+        ProjectorQrResponse data = entity.getBody().getData();
+        assertEquals(60, data.getCountdownSeconds());
+        assertEquals(60000L, data.getRefreshIntervalMs());
     }
 }

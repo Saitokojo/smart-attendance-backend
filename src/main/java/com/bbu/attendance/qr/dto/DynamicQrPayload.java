@@ -13,6 +13,7 @@ public class DynamicQrPayload {
     private Long sessionId;
     private String courseCode;
     private long timestamp;
+    private Integer ttlSeconds;
     private String nonce;
     private String signature;
 }

@@ -80,10 +80,9 @@ public class AttendanceServiceImpl implements AttendanceService {
         // ជំហានទី ១៖ ផ្ទៀងផ្ទាត់ Student Identity
         Long studentId = 1L;
         if (userRepository != null && studentUsername != null) {
-            Optional<User> studentOpt = userRepository.findByEmail(studentUsername);
-            if (studentOpt.isPresent()) {
-                studentId = studentOpt.get().getId();
-            }
+            User student = userRepository.findByEmail(studentUsername)
+                    .orElseThrow(() -> new IllegalArgumentException("រកមិនឃើញគណនីនិស្សិតក្នុងប្រព័ន្ធឡើយ!"));
+            studentId = student.getId();
         }
 
         // ជំហានទី ២៖ Decode QR Payload & ផ្ទៀងផ្ទាត់ Session
@@ -100,12 +99,16 @@ public class AttendanceServiceImpl implements AttendanceService {
         // ជំហានទី ៤៖ Dynamic QR Time-to-Live Verification (តាមការកំណត់របស់គ្រូ ឬ Default)
         int effectiveValidity = (payload.getTtlSeconds() != null) ? payload.getTtlSeconds() : validitySeconds;
         long currentSec = Instant.now().getEpochSecond();
+        if (payload.getTimestamp() > (currentSec + clockSkewSeconds)) {
+            throw new InvalidQrException("កូដ QR មានពេលវេលាមិនត្រឹមត្រូវ (Future timestamp)!");
+        }
         if ((currentSec - payload.getTimestamp()) > (effectiveValidity + clockSkewSeconds)) {
             throw new QrExpiredException("កូដ QR នេះបានផុតកំណត់សុពលភាពហើយ (> " + effectiveValidity + " វិនាទី)!");
         }
 
-        // ជំហានទី ៥៖ Redis Nonce Atomic Burn (Anti-Replay Attack Guard)
-        qrNonceService.validateAndConsumeNonce(payload.getNonce());
+        // ជំហានទី ៥៖ Redis Nonce Per-Student Atomic Burn (សិស្ស ៤០ នាក់ស្កេន QR តែមួយបាន តែម្នាក់ស្កេនបានតែ ១ ដង)
+        String studentKey = (studentUsername != null && !studentUsername.isBlank()) ? studentUsername : String.valueOf(studentId);
+        qrNonceService.validateAndConsumeNonceForStudent(payload.getNonce(), studentKey, effectiveValidity + clockSkewSeconds);
 
         // ជំហានទី ៦៖ GPS Geofence Range Verification (Haversine Formula <= 40 ម៉ែត្រ)
         double distance = GeoUtils.calculateDistanceMeters(request.getLatitude(), request.getLongitude(), ROOM_LAT, ROOM_LON);
@@ -120,12 +123,10 @@ public class AttendanceServiceImpl implements AttendanceService {
 
         // ជំហានទី ៨៖ Anti-Proxy Device UUID Verification (ត្រូវគ្នានឹងទូរស័ព្ទដែលបាន Bind)
         if (deviceRepository != null) {
-            Optional<Device> boundDeviceOpt = deviceRepository.findByUserIdAndIsActiveTrue(studentId);
-            if (boundDeviceOpt.isPresent()) {
-                Device boundDevice = boundDeviceOpt.get();
-                if (!boundDevice.getDeviceUuid().equalsIgnoreCase(request.getDeviceUuid().trim())) {
-                    throw new RuntimeException("ឧបករណ៍ទូរស័ព្ទនេះមិនត្រូវគ្នានឹងទូរស័ព្ទដែលបានចុះឈ្មោះឡើយ! (Anti-Proxy Guard)");
-                }
+            Device boundDevice = deviceRepository.findByUserIdAndIsActiveTrue(studentId)
+                    .orElseThrow(() -> new RuntimeException("សូមចងភ្ជាប់ឧបករណ៍ទូរស័ព្ទ (Bind Device) ជាមុនសិនមុនពេលស្កេនវត្តមាន!"));
+            if (!boundDevice.getDeviceUuid().equalsIgnoreCase(request.getDeviceUuid().trim())) {
+                throw new RuntimeException("ឧបករណ៍ទូរស័ព្ទនេះមិនត្រូវគ្នានឹងទូរស័ព្ទដែលបានចុះឈ្មោះឡើយ! (Anti-Proxy Guard)");
             }
         }
 

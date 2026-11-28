@@ -47,8 +47,17 @@
     </div>
 
     <script>
-        const sessionId = 1;
-        let countdown = 15;
+        const urlParams = new URLSearchParams(window.location.search);
+        const sessionId = Number(urlParams.get('sessionId')) || 1;
+        const requestedTtl = urlParams.get('ttlSeconds') ? Number(urlParams.get('ttlSeconds')) : null;
+        if (urlParams.get('token')) {
+            localStorage.setItem('bbu_jwt_token', urlParams.get('token'));
+        }
+        const authToken = localStorage.getItem('bbu_jwt_token') || '';
+        const authHeaders = authToken ? { 'Authorization': 'Bearer ' + authToken } : {};
+
+        let maxCountdown = requestedTtl || 15;
+        let countdown = maxCountdown;
         const timerText = document.getElementById('timerText');
         const timerBar = document.getElementById('timerBar');
         const qrImage = document.getElementById('qrImage');
@@ -70,14 +79,16 @@
 
         async function fetchQr() {
             try {
-                const res = await fetch(`/api/qr/projector/${sessionId}`);
+                const query = requestedTtl ? `?ttlSeconds=${requestedTtl}` : '';
+                const res = await fetch(`/api/qr/projector/${sessionId}${query}`, { headers: authHeaders });
                 const data = await res.json();
                 if (data.status === 200 || data.success) {
                     const payload = data.data || data;
                     if (payload.qrBase64Image) {
                         qrImage.src = payload.qrBase64Image;
                     }
-                    countdown = payload.countdownSeconds || 15;
+                    maxCountdown = payload.countdownSeconds || requestedTtl || 15;
+                    countdown = maxCountdown;
                     updateTimerBar();
                 }
             } catch (err) {
@@ -87,12 +98,13 @@
 
         async function fetchLiveRoster() {
             try {
-                const res = await fetch(`/api/qr/projector/${sessionId}/live-roster`);
+                const res = await fetch(`/api/qr/projector/${sessionId}/live-roster`, { headers: authHeaders });
                 const data = await res.json();
                 const roster = data.data || data;
                 if (Array.isArray(roster) && roster.length > 0) {
                     liveRosterList.innerHTML = roster.map(item => {
-                        const dev = item.deviceUuid ? escapeHtml(item.deviceUuid.substring(0, 8)) + '...' : 'N/A';
+                        const rawDev = item.maskedDeviceUuid || item.deviceUuid || '';
+                        const dev = rawDev ? escapeHtml(rawDev.length > 8 && !rawDev.endsWith('...') ? rawDev.substring(0, 8) + '...' : rawDev) : 'N/A';
                         const time = item.verifiedAt ? escapeHtml(item.verifiedAt.substring(11, 19)) : '';
                         const safeUser = escapeHtml(item.studentUsername);
                         return `<li class="roster-item"><span class="badge-present">PRESENT</span> <strong>${safeUser}</strong> (${dev}) - ${time}</li>`;
@@ -105,7 +117,7 @@
 
         function updateTimerBar() {
             timerText.innerText = countdown + "s";
-            const percent = (countdown / 15) * 100;
+            const percent = Math.max(0, Math.min(100, (countdown / maxCountdown) * 100));
             timerBar.style.width = percent + "%";
         }
 

@@ -90,4 +90,27 @@ class QrNonceServiceTest {
         verify(redisNonceRepository, times(1)).hasNonce(reusedNonce);
         verify(redisNonceRepository, times(1)).consumeNonce(reusedNonce);
     }
+
+    @Test
+    @DisplayName("5. validateAndConsumeNonceForStudent should allow multiple different students to scan the same live QR")
+    void testValidateAndConsumeNonceForStudent_multiStudent_shouldSucceedForBoth() {
+        String nonce = UUID.randomUUID().toString();
+        when(redisNonceRepository.hasNonce(nonce)).thenReturn(true);
+        when(redisNonceRepository.consumeNonceForStudent(nonce, "studentA", 17L)).thenReturn(true);
+        when(redisNonceRepository.consumeNonceForStudent(nonce, "studentB", 17L)).thenReturn(true);
+
+        assertDoesNotThrow(() -> qrNonceService.validateAndConsumeNonceForStudent(nonce, "studentA", 17L));
+        assertDoesNotThrow(() -> qrNonceService.validateAndConsumeNonceForStudent(nonce, "studentB", 17L));
+    }
+
+    @Test
+    @DisplayName("6. validateAndConsumeNonceForStudent should block same student scanning same QR twice")
+    void testValidateAndConsumeNonceForStudent_sameStudentTwice_shouldThrowQrAlreadyUsedException() {
+        String nonce = UUID.randomUUID().toString();
+        when(redisNonceRepository.hasNonce(nonce)).thenReturn(true);
+        when(redisNonceRepository.consumeNonceForStudent(nonce, "studentA", 17L)).thenReturn(false);
+
+        assertThrows(QrAlreadyUsedException.class, () ->
+                qrNonceService.validateAndConsumeNonceForStudent(nonce, "studentA", 17L));
+    }
 }

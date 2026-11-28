@@ -63,7 +63,7 @@ class DynamicQrServiceTest {
         assertEquals(15, response.getExpiresInSeconds());
         assertNotNull(response.getNonce());
 
-        verify(qrNonceService, times(1)).registerNonce(anyString(), eq(sessionId), eq(15L));
+        verify(qrNonceService, times(1)).registerNonce(anyString(), eq(sessionId), eq(17L));
     }
 
     @Test
@@ -98,7 +98,7 @@ class DynamicQrServiceTest {
         assertEquals(sessionId, response.getSessionId());
         assertEquals(studentUsername, response.getStudentUsername());
 
-        verify(qrNonceService, times(1)).validateAndConsumeNonce(nonce);
+        verify(qrNonceService, times(1)).validateAndConsumeNonceForStudent(nonce, studentUsername, 17L);
     }
 
     @Test
@@ -177,7 +177,7 @@ class DynamicQrServiceTest {
 
         assertNotNull(response);
         assertEquals(60, response.getExpiresInSeconds());
-        verify(qrNonceService, times(1)).registerNonce(anyString(), eq(sessionId), eq(60L));
+        verify(qrNonceService, times(1)).registerNonce(anyString(), eq(sessionId), eq(62L));
     }
 
     @Test
@@ -216,6 +216,6 @@ class DynamicQrServiceTest {
 
         assertNotNull(response);
         assertTrue(response.isVerified());
-        verify(qrNonceService, times(1)).validateAndConsumeNonce(nonce);
+        verify(qrNonceService, times(1)).validateAndConsumeNonceForStudent(nonce, "sokha_student", 62L);
     }
 }

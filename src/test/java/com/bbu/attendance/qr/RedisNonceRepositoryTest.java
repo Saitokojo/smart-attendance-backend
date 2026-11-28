@@ -93,4 +93,16 @@ class RedisNonceRepositoryTest {
         assertFalse(burned);
         verify(stringRedisTemplate, times(1)).delete("qr:nonce:" + nonce);
     }
+
+    @Test
+    @DisplayName("6. consumeNonceForStudent should use atomic setIfAbsent with student-scoped key")
+    void testConsumeNonceForStudent_shouldUseSetIfAbsent() {
+        when(stringRedisTemplate.opsForValue()).thenReturn(valueOperations);
+        String nonce = "shared-qr-nonce";
+        when(valueOperations.setIfAbsent("qr:nonce:used:" + nonce + ":sokha", "1", Duration.ofSeconds(17)))
+                .thenReturn(Boolean.TRUE);
+
+        boolean firstScan = redisNonceRepository.consumeNonceForStudent(nonce, "sokha", 17L);
+        assertTrue(firstScan);
+    }
 }

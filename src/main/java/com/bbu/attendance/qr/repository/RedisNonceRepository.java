@@ -10,4 +10,5 @@ public interface RedisNonceRepository {
     void saveNonce(String nonce, Long sessionId, long ttlSeconds);
     boolean hasNonce(String nonce);
     boolean consumeNonce(String nonce);
+    boolean consumeNonceForStudent(String nonce, String studentIdentifier, long ttlSeconds);
 }

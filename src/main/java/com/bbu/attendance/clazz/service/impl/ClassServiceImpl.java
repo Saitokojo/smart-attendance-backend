@@ -29,8 +29,9 @@ public class ClassServiceImpl implements ClassService {
         User teacher = userRepository.findByEmail(teacherEmail)
                 .orElseThrow(() -> new RuntimeException("រកមិនឃើញគណនីគ្រូបង្រៀន!"));
 
-        if (classRepository.existsByCode(request.code())) {
-            throw new RuntimeException("កូដថ្នាក់រៀន " + request.code() + " មានរួចហើយ!");
+        String normalizedCode = request.code().toUpperCase().trim();
+        if (classRepository.existsByCode(normalizedCode)) {
+            throw new RuntimeException("កូដថ្នាក់រៀន " + normalizedCode + " មានរួចហើយ!");
         }
 
         String inviteCode;
@@ -39,7 +40,7 @@ public class ClassServiceImpl implements ClassService {
         } while (classRepository.existsByInviteCode(inviteCode));
 
         ClassEntity clazz = ClassEntity.builder()
-                .code(request.code().toUpperCase().trim())
+                .code(normalizedCode)
                 .name(request.name().trim())
                 .description(request.description())
                 .teacher(teacher)

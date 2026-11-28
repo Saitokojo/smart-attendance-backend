@@ -19,6 +19,7 @@ import java.time.Duration;
 public class RedisNonceRepositoryImpl implements RedisNonceRepository {
 
     private static final String NONCE_PREFIX = "qr:nonce:";
+    private static final String STUDENT_USED_PREFIX = "qr:nonce:used:";
     private final StringRedisTemplate stringRedisTemplate;
 
     @Override
@@ -40,5 +41,14 @@ public class RedisNonceRepositoryImpl implements RedisNonceRepository {
         Boolean deleted = stringRedisTemplate.delete(key);
         log.info("Consumed Nonce: {} (Result: {})", nonce, deleted);
         return Boolean.TRUE.equals(deleted);
+    }
+
+    @Override
+    public boolean consumeNonceForStudent(String nonce, String studentIdentifier, long ttlSeconds) {
+        String key = STUDENT_USED_PREFIX + nonce + ":" + studentIdentifier;
+        Boolean marked = stringRedisTemplate.opsForValue()
+                .setIfAbsent(key, "1", Duration.ofSeconds(Math.max(1L, ttlSeconds)));
+        log.debug("Marked Nonce {} for student {} (Result: {})", nonce, studentIdentifier, marked);
+        return Boolean.TRUE.equals(marked);
     }
 }

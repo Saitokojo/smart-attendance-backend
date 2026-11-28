@@ -102,7 +102,7 @@ class AttendanceServiceTest {
         assertEquals(studentUsername, response.getStudentUsername());
         assertTrue(response.getVerificationSummary().contains("10-STEP VERIFICATION PASSED"));
 
-        verify(qrNonceService, times(1)).validateAndConsumeNonce(nonce);
+        verify(qrNonceService, times(1)).validateAndConsumeNonceForStudent(nonce, studentUsername, 17L);
         verify(attendanceRepository, times(1)).save(any(AttendanceRecord.class));
     }
 

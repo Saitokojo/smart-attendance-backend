@@ -42,13 +42,10 @@ public class AuthServiceImpl implements AuthService {
             }
         }
 
-        // 3. ស្វែងរក Role និងការពារ Privilege Escalation
+        // 3. ស្វែងរក Role និងការពារ Privilege Escalation (Public Register អនុញ្ញាតតែ STUDENT)
         String roleName = request.getRole().toUpperCase().trim();
-        if ("ADMIN".equals(roleName)) {
-            throw new IllegalArgumentException("មិនអនុញ្ញាតឱ្យចុះឈ្មោះជា Admin តាមរយៈ Public Register ឡើយ! (Cannot register as ADMIN)");
-        }
-        if (!"STUDENT".equals(roleName) && !"TEACHER".equals(roleName)) {
-            throw new IllegalArgumentException("Role មិនត្រឹមត្រូវ! អនុញ្ញាតតែ STUDENT ឬ TEACHER ប៉ុណ្ណោះ");
+        if (!"STUDENT".equals(roleName)) {
+            throw new IllegalArgumentException("Public Register អនុញ្ញាតតែ STUDENT ប៉ុណ្ណោះ! គណនី TEACHER/ADMIN ត្រូវបង្កើតដោយ Admin។");
         }
 
         Role role = roleRepository.findByName(roleName)

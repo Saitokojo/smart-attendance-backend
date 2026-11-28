@@ -5,6 +5,7 @@ import com.bbu.attendance.attendance.service.AttendanceService;
 import com.bbu.attendance.dto.ApiResponse;
 import com.bbu.attendance.qr.controller.ProjectorViewController;
 import com.bbu.attendance.qr.dto.GenerateQrResponse;
+import com.bbu.attendance.qr.dto.LiveRosterItemResponse;
 import com.bbu.attendance.qr.dto.ProjectorQrResponse;
 import com.bbu.attendance.qr.service.DynamicQrService;
 import com.bbu.attendance.qr.service.QrCodeImageGenerator;
@@ -91,13 +92,14 @@ class ProjectorViewControllerTest {
 
         when(attendanceService.getSessionRoster(sessionId)).thenReturn(mockRoster);
 
-        ResponseEntity<ApiResponse<List<AttendanceRecord>>> entity = projectorViewController.getLiveRoster(sessionId);
+        ResponseEntity<ApiResponse<List<LiveRosterItemResponse>>> entity = projectorViewController.getLiveRoster(sessionId);
 
         assertNotNull(entity);
         assertTrue(entity.getStatusCode().is2xxSuccessful());
         assertNotNull(entity.getBody());
         assertEquals(1, entity.getBody().getData().size());
         assertEquals("sokha_student", entity.getBody().getData().get(0).getStudentUsername());
+        assertEquals("uuid-123...", entity.getBody().getData().get(0).getMaskedDeviceUuid());
     }
 
     @Test

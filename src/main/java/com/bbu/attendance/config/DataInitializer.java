@@ -54,7 +54,7 @@ public class DataInitializer implements CommandLineRunner {
                     .build();
 
             userRepository.save(adminUser);
-            log.info(">>> [AUTO-SEED] បានបង្កើតគណនី Admin ដំបូងដោយស្វ័យប្រវត្តិ: {} (Password: Admin@123456)", adminEmail);
+            log.info(">>> [AUTO-SEED] បានបង្កើតគណនី Admin ដំបូងដោយស្វ័យប្រវត្តិ: {}", adminEmail);
         }
     }
 }

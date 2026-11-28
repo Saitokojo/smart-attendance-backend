@@ -4,6 +4,7 @@ import com.bbu.attendance.attendance.entity.AttendanceRecord;
 import com.bbu.attendance.attendance.service.AttendanceService;
 import com.bbu.attendance.dto.ApiResponse;
 import com.bbu.attendance.qr.dto.GenerateQrResponse;
+import com.bbu.attendance.qr.dto.LiveRosterItemResponse;
 import com.bbu.attendance.qr.dto.ProjectorQrResponse;
 import com.bbu.attendance.qr.service.DynamicQrService;
 import com.bbu.attendance.qr.service.QrCodeImageGenerator;
@@ -54,8 +55,22 @@ public class ProjectorViewController {
 
     @GetMapping("/{sessionId}/live-roster")
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
-    public ResponseEntity<ApiResponse<List<AttendanceRecord>>> getLiveRoster(@PathVariable Long sessionId) {
-        List<AttendanceRecord> roster = attendanceService.getSessionRoster(sessionId);
+    public ResponseEntity<ApiResponse<List<LiveRosterItemResponse>>> getLiveRoster(@PathVariable Long sessionId) {
+        List<LiveRosterItemResponse> roster = attendanceService.getSessionRoster(sessionId).stream()
+                .map(record -> LiveRosterItemResponse.builder()
+                        .studentUsername(record.getStudentUsername())
+                        .maskedDeviceUuid(maskDeviceUuid(record.getDeviceUuid()))
+                        .status(record.getStatus())
+                        .verifiedAt(record.getVerifiedAt())
+                        .build())
+                .toList();
         return ResponseEntity.ok(ApiResponse.success("Live Roster Stream", roster));
+    }
+
+    private String maskDeviceUuid(String deviceUuid) {
+        if (deviceUuid == null || deviceUuid.isBlank()) {
+            return "N/A";
+        }
+        return deviceUuid.length() <= 8 ? deviceUuid : deviceUuid.substring(0, 8) + "...";
     }
 }

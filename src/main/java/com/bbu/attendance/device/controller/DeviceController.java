@@ -1,9 +1,11 @@
 package com.bbu.attendance.device.controller;
 
+import com.bbu.attendance.audit.service.AuditLogService;
 import com.bbu.attendance.device.dto.DeviceBindRequest;
 import com.bbu.attendance.device.dto.DeviceResponse;
 import com.bbu.attendance.device.service.DeviceService;
 import com.bbu.attendance.dto.ApiResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -17,15 +19,21 @@ import org.springframework.web.bind.annotation.*;
 public class DeviceController {
 
     private final DeviceService deviceService;
+    private final AuditLogService auditLogService;
 
     // សិស្សចងភ្ជាប់ទូរស័ព្ទផ្ទាល់ខ្លួន
     @PostMapping("/bind")
     @PreAuthorize("hasRole('STUDENT')")
     public ResponseEntity<ApiResponse<DeviceResponse>> bindDevice(
             @Valid @RequestBody DeviceBindRequest request,
-            Authentication authentication
+            Authentication authentication,
+            HttpServletRequest servletRequest
     ) {
+        long start = System.currentTimeMillis();
         DeviceResponse response = deviceService.bindDevice(request, authentication.getName());
+        auditLogService.logAsync(null, authentication.getName(), "DEVICE_BIND",
+                "Bound device=" + request.deviceName() + " (" + request.platform() + ")", servletRequest.getRemoteAddr(),
+                System.currentTimeMillis() - start, "SUCCESS");
         return ResponseEntity.ok(ApiResponse.success("បានចងភ្ជាប់ឧបករណ៍ទូរស័ព្ទដោយជោគជ័យ!", response));
     }
 
@@ -40,16 +48,30 @@ public class DeviceController {
     // Admin ឬ Teacher ធ្វើការ Reset Device ឱ្យសិស្សពេលប្តូរទូរស័ព្ទ (តាម Device ID)
     @PostMapping("/{deviceId}/reset")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
-    public ResponseEntity<ApiResponse<Void>> resetDevice(@PathVariable Long deviceId) {
+    public ResponseEntity<ApiResponse<Void>> resetDevice(
+            @PathVariable Long deviceId,
+            Authentication authentication,
+            HttpServletRequest servletRequest) {
+        long start = System.currentTimeMillis();
         deviceService.resetDevice(deviceId);
+        auditLogService.logAsync(null, authentication != null ? authentication.getName() : "SYSTEM", "DEVICE_RESET",
+                "Reset deviceId=" + deviceId, servletRequest.getRemoteAddr(),
+                System.currentTimeMillis() - start, "SUCCESS");
         return ResponseEntity.ok(ApiResponse.success("បាន Reset ឧបករណ៍ដោយជោគជ័យ! សិស្សអាចចងភ្ជាប់ទូរស័ព្ទថ្មីបាន"));
     }
 
     // Admin ឬ Teacher ធ្វើការ Reset Device ឱ្យសិស្សពេលបាត់ទូរស័ព្ទ (តាម Student User ID)
     @PostMapping("/reset/student/{studentId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
-    public ResponseEntity<ApiResponse<Void>> resetDeviceByStudent(@PathVariable Long studentId) {
+    public ResponseEntity<ApiResponse<Void>> resetDeviceByStudent(
+            @PathVariable Long studentId,
+            Authentication authentication,
+            HttpServletRequest servletRequest) {
+        long start = System.currentTimeMillis();
         deviceService.resetDeviceByStudentId(studentId);
+        auditLogService.logAsync(studentId, authentication != null ? authentication.getName() : "SYSTEM", "DEVICE_RESET_BY_STUDENT",
+                "Reset device for studentId=" + studentId, servletRequest.getRemoteAddr(),
+                System.currentTimeMillis() - start, "SUCCESS");
         return ResponseEntity.ok(ApiResponse.success("បានកំណត់ឧបករណ៍សិស្សឡើងវិញដោយជោគជ័យ!"));
     }
 }

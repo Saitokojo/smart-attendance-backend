@@ -4,6 +4,7 @@ import com.bbu.attendance.attendance.dto.AttendanceCheckInRequest;
 import com.bbu.attendance.attendance.dto.AttendanceCheckInResponse;
 import com.bbu.attendance.attendance.entity.AttendanceRecord;
 import com.bbu.attendance.attendance.service.AttendanceService;
+import com.bbu.attendance.audit.service.AuditLogService;
 import com.bbu.attendance.common.dto.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -21,6 +22,7 @@ import java.util.List;
 public class AttendanceController {
 
     private final AttendanceService attendanceService;
+    private final AuditLogService auditLogService;
 
     @PostMapping("/check-in")
     @PreAuthorize("hasRole('STUDENT')")
@@ -29,10 +31,14 @@ public class AttendanceController {
             Authentication authentication,
             HttpServletRequest servletRequest) {
 
+        long start = System.currentTimeMillis();
         String studentUsername = authentication.getName();
         String clientIp = servletRequest.getRemoteAddr();
 
         AttendanceCheckInResponse response = attendanceService.checkInStudent(request, studentUsername, clientIp);
+        auditLogService.logAsync(null, studentUsername, "ATTENDANCE_CHECK_IN",
+                "Session=" + request.getSessionId() + ", Distance=" + String.format("%.1fm", response.getDistanceMeters()),
+                clientIp, System.currentTimeMillis() - start, "SUCCESS");
         return ResponseEntity.ok(ApiResponse.success("វត្តមានត្រូវបានកត់ត្រាជោគជ័យ ១០០%", response));
     }
 

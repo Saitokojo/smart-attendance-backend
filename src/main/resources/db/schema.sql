@@ -222,7 +222,4 @@ INSERT INTO rooms (id, room_code, building_name, floor_number, latitude, longitu
 (2, 'ROOM-201', 'Building A', 2, 11.55650000, 104.92810000, 40.00)
 ON CONFLICT (id) DO NOTHING;
 
--- Insert Sample Administrator Account (Password: admin123 hashed via bcrypt)
-INSERT INTO users (id, role_id, employee_code, name, email, phone, password_hash, status) VALUES
-(1, 3, 'ADMIN-001', 'System Administrator', 'admin@bbu.edu.kh', '012345678', '$2a$10$w8LqUa245H4F3U7G8p2VYe1.c9vK8hGgT1lWqFm/x4j5Z6k7l8m9n', 'ACTIVE')
-ON CONFLICT (id) DO NOTHING;
+-- Initial Admin account is seeded securely by DataInitializer.java on startup

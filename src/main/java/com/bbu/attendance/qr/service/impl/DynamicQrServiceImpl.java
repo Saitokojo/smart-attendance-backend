@@ -66,8 +66,8 @@ public class DynamicQrServiceImpl implements DynamicQrService {
 
         String token = qrCryptoService.encodePayloadToString(payload);
 
-        // Register Nonce in Redis with exact teacher-configured or default TTL
-        qrNonceService.registerNonce(nonce, sessionId, effectiveValidity);
+        // Register Nonce in Redis with TTL + clockSkewSeconds so last-second scans stay valid
+        qrNonceService.registerNonce(nonce, sessionId, effectiveValidity + clockSkewSeconds);
 
         log.info("Generated Dynamic QR Token for Session {} with Nonce {} (TTL={}s)", sessionId, nonce, effectiveValidity);
 
@@ -82,15 +82,13 @@ public class DynamicQrServiceImpl implements DynamicQrService {
     }
 
     private int resolveEffectiveValidity(Integer customValiditySeconds) {
-        if (customValiditySeconds == null) {
-            return validitySeconds;
-        }
-        if (customValiditySeconds < MIN_VALIDITY_SECONDS || customValiditySeconds > MAX_VALIDITY_SECONDS) {
+        int candidate = (customValiditySeconds == null) ? validitySeconds : customValiditySeconds;
+        if (customValiditySeconds != null && (candidate < MIN_VALIDITY_SECONDS || candidate > MAX_VALIDITY_SECONDS)) {
             throw new InvalidQrException(
                     "រយៈពេលសុពលភាព QR ត្រូវតែនៅចន្លោះពី " + MIN_VALIDITY_SECONDS + " ទៅ " + MAX_VALIDITY_SECONDS + " វិនាទី!"
             );
         }
-        return customValiditySeconds;
+        return Math.max(MIN_VALIDITY_SECONDS, Math.min(MAX_VALIDITY_SECONDS, candidate));
     }
 
     @Override
@@ -107,15 +105,18 @@ public class DynamicQrServiceImpl implements DynamicQrService {
             throw new InvalidQrException("Cryptographic signature check failed! QR has been tampered with.");
         }
 
-        // 3. Timestamp Window Verification (Teacher-configured or default TTL + Allowed Skew)
+        // 3. Timestamp Window Verification (Teacher-configured or default TTL + Allowed Skew, reject future timestamps)
         int effectiveValidity = (payload.getTtlSeconds() != null) ? payload.getTtlSeconds() : validitySeconds;
         long currentSec = Instant.now().getEpochSecond();
+        if (payload.getTimestamp() > (currentSec + clockSkewSeconds)) {
+            throw new InvalidQrException("QR Token timestamp is in the future!");
+        }
         if ((currentSec - payload.getTimestamp()) > (effectiveValidity + clockSkewSeconds)) {
             throw new QrExpiredException("QR Token timestamp has expired (> " + effectiveValidity + "s)");
         }
 
-        // 4. Redis Nonce Consumption (Single-Use Anti-Replay Guard)
-        qrNonceService.validateAndConsumeNonce(payload.getNonce());
+        // 4. Redis Nonce Per-Student Consumption (Allows whole class to scan, blocks per-student replay)
+        qrNonceService.validateAndConsumeNonceForStudent(payload.getNonce(), studentUsername, effectiveValidity + clockSkewSeconds);
 
         log.info("Student {} successfully verified QR for Session {}", studentUsername, request.getSessionId());
 

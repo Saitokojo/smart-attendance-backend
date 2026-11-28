@@ -33,8 +33,8 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
-                        // 1. អនុញ្ញាតដោយសេរីចំពោះ Auth Endpoints & Error
-                        .requestMatchers("/api/auth/**", "/error").permitAll()
+                        // 1. អនុញ្ញាតដោយសេរីចំពោះ Auth Endpoints, Error & Projector Static UI
+                        .requestMatchers("/api/auth/**", "/error", "/teacher-qr-projector.html", "/css/**", "/js/**", "/images/**", "/favicon.ico").permitAll()
 
                         // 2. ការគ្រប់គ្រង Roles និងការបង្កើត User ដោយផ្ទាល់ អនុញ្ញាតតែ ADMIN ប៉ុណ្ណោះ
                         .requestMatchers(HttpMethod.POST, "/api/roles/**").hasRole("ADMIN")

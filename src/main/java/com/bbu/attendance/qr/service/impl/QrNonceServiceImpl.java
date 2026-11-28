@@ -37,4 +37,17 @@ public class QrNonceServiceImpl implements QrNonceService {
             throw new QrAlreadyUsedException("This QR Code has already been scanned. Replay attack blocked!");
         }
     }
+
+    @Override
+    public void validateAndConsumeNonceForStudent(String nonce, String studentIdentifier, long ttlSeconds) {
+        if (!redisNonceRepository.hasNonce(nonce)) {
+            log.warn("Nonce {} not found in Redis or already expired", nonce);
+            throw new QrExpiredException("QR Code has expired or is invalid. Please scan the current live code.");
+        }
+        boolean consumed = redisNonceRepository.consumeNonceForStudent(nonce, studentIdentifier, ttlSeconds);
+        if (!consumed) {
+            log.warn("Student {} already used Nonce {}", studentIdentifier, nonce);
+            throw new QrAlreadyUsedException("You have already scanned this QR Code. Replay attack blocked!");
+        }
+    }
 }

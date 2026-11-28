@@ -11,7 +11,7 @@ spring:
       enabled: true
 
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/smart_attendance_db}
+    url: ${DB_URL:jdbc:postgresql://localhost:5435/smart_attendance_db}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD:postgres}
     driver-class-name: org.postgresql.Driver

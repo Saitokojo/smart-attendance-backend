@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # 1. PostgreSQL Database Service
   postgres:
@@ -11,7 +9,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
-      - "5432:5432"
+      - "5435:5432"
     volumes:
       # Automatically initializes the 13 tables on container startup
       - ./src/main/resources/db/schema.sql:/docker-entrypoint-initdb.d/01-init.sql:ro

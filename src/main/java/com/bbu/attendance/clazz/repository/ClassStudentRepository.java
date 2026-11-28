@@ -13,4 +13,13 @@ public interface ClassStudentRepository extends JpaRepository<ClassStudent, Long
 
     @Query("SELECT cs FROM ClassStudent cs JOIN FETCH cs.student WHERE cs.classEntity.id = :classId")
     List<ClassStudent> findByClassEntityId(Long classId);
+
+    @Query("SELECT cs FROM ClassStudent cs JOIN FETCH cs.classEntity c JOIN FETCH c.teacher WHERE cs.student.id = :studentId")
+    List<ClassStudent> findByStudentId(Long studentId);
+
+    @Query("SELECT cs FROM ClassStudent cs JOIN FETCH cs.student s JOIN FETCH cs.classEntity c JOIN FETCH c.teacher WHERE c.teacher.id = :teacherId")
+    List<ClassStudent> findByTeacherId(Long teacherId);
+
+    @Query("SELECT cs FROM ClassStudent cs JOIN FETCH cs.student s JOIN FETCH cs.classEntity c JOIN FETCH c.teacher")
+    List<ClassStudent> findAllWithClassAndTeacher();
 }

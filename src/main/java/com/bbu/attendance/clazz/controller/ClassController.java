@@ -48,10 +48,28 @@ public class ClassController {
         return ResponseEntity.ok(ApiResponse.success("បានចុះឈ្មោះចូលរៀនក្នុងថ្នាក់ដោយជោគជ័យ!", response));
     }
 
+    @GetMapping("/enrolled")
+    @PreAuthorize("hasRole('STUDENT')")
+    public ResponseEntity<ApiResponse<List<ClassResponse>>> getEnrolledClasses(Authentication authentication) {
+        List<ClassResponse> classes = classService.getEnrolledClassesForStudent(authentication.getName());
+        return ResponseEntity.ok(ApiResponse.success("ទាញយកបញ្ជីថ្នាក់ដែលបានចុះឈ្មោះរួច!", classes));
+    }
+
+    @PatchMapping("/{classId}/toggle-invite")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    public ResponseEntity<ApiResponse<ClassResponse>> toggleInvite(
+            @PathVariable Long classId,
+            Authentication authentication) {
+        ClassResponse response = classService.toggleInviteOpen(classId, authentication.getName());
+        return ResponseEntity.ok(ApiResponse.success("បានកែប្រែស្ថានភាព Invite Code ដោយជោគជ័យ!", response));
+    }
+
     @GetMapping("/{classId}/students")
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
-    public ResponseEntity<ApiResponse<List<EnrolledStudentResponse>>> getStudentsInClass(@PathVariable Long classId) {
-        List<EnrolledStudentResponse> students = classService.getStudentsInClass(classId);
+    public ResponseEntity<ApiResponse<List<EnrolledStudentResponse>>> getStudentsInClass(
+            @PathVariable Long classId,
+            Authentication authentication) {
+        List<EnrolledStudentResponse> students = classService.getStudentsInClass(classId, authentication.getName());
         return ResponseEntity.ok(ApiResponse.success("ទាញយកបញ្ជីសិស្សក្នុងថ្នាក់បានជោគជ័យ!", students));
     }
 }

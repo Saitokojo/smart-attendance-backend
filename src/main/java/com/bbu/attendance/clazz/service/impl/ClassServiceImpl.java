@@ -9,6 +9,7 @@ import com.bbu.attendance.clazz.service.ClassService;
 import com.bbu.attendance.entity.User;
 import com.bbu.attendance.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -91,7 +92,46 @@ public class ClassServiceImpl implements ClassService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<EnrolledStudentResponse> getStudentsInClass(Long classId) {
+    public List<ClassResponse> getEnrolledClassesForStudent(String studentEmail) {
+        User student = userRepository.findByEmail(studentEmail)
+                .orElseThrow(() -> new RuntimeException("រកមិនឃើញគណនីសិស្ស!"));
+        return classStudentRepository.findByStudentId(student.getId()).stream()
+                .map(cs -> mapToResponse(cs.getClassEntity()))
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public ClassResponse toggleInviteOpen(Long classId, String requesterEmail) {
+        User requester = userRepository.findByEmail(requesterEmail)
+                .orElseThrow(() -> new RuntimeException("រកមិនឃើញគណនី!"));
+        ClassEntity clazz = classRepository.findById(classId)
+                .orElseThrow(() -> new RuntimeException("រកមិនឃើញថ្នាក់រៀន!"));
+
+        boolean isAdmin = "ADMIN".equals(requester.getRole().getName());
+        boolean isOwner = clazz.getTeacher().getId().equals(requester.getId());
+        if (!isAdmin && !isOwner) {
+            throw new AccessDeniedException("អ្នកពុំមានសិទ្ធិកែប្រែថ្នាក់រៀនរបស់គ្រូផ្សេងឡើយ!");
+        }
+
+        clazz.setIsInviteOpen(!Boolean.TRUE.equals(clazz.getIsInviteOpen()));
+        return mapToResponse(classRepository.save(clazz));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<EnrolledStudentResponse> getStudentsInClass(Long classId, String requesterEmail) {
+        User requester = userRepository.findByEmail(requesterEmail)
+                .orElseThrow(() -> new RuntimeException("រកមិនឃើញគណនី!"));
+        ClassEntity clazz = classRepository.findById(classId)
+                .orElseThrow(() -> new RuntimeException("រកមិនឃើញថ្នាក់រៀន!"));
+
+        boolean isAdmin = "ADMIN".equals(requester.getRole().getName());
+        boolean isOwner = clazz.getTeacher().getId().equals(requester.getId());
+        if (!isAdmin && !isOwner) {
+            throw new AccessDeniedException("អ្នកពុំមានសិទ្ធិមើលបញ្ជីសិស្សក្នុងថ្នាក់របស់គ្រូផ្សេងឡើយ!");
+        }
+
         return classStudentRepository.findByClassEntityId(classId).stream()
                 .map(cs -> new EnrolledStudentResponse(
                         cs.getStudent().getId(),

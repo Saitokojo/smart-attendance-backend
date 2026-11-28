@@ -1,12 +1,16 @@
 package com.bbu.attendance.controller;
 
+import com.bbu.attendance.dto.StudentDirectoryResponse;
 import com.bbu.attendance.dto.UserRequest;
 import com.bbu.attendance.dto.UserResponse;
 import com.bbu.attendance.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/users")
@@ -21,6 +25,16 @@ public class UserController {
     public ResponseEntity<UserResponse> createUser(@RequestBody UserRequest request) {
         UserResponse createdUser = userService.createUser(request);
         return ResponseEntity.ok(createdUser);
+    }
+
+    // GET /api/users/students?q=... - ADMIN មើលគ្រប់សិស្សគ្រប់ថ្នាក់, TEACHER មើលតែសិស្សក្នុងថ្នាក់របស់ខ្លួន
+    @GetMapping("/students")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    public ResponseEntity<List<StudentDirectoryResponse>> getStudentsDirectory(
+            @RequestParam(required = false) String q,
+            Authentication authentication) {
+        List<StudentDirectoryResponse> students = userService.getStudentsDirectory(q, authentication.getName());
+        return ResponseEntity.ok(students);
     }
 
     // GET /api/users/{email} - ADMIN និង TEACHER អាចមើល User ទាំងអស់បាន ចំណែក STUDENT មើលបានតែ Profile ផ្ទាល់ខ្លួនប៉ុណ្ណោះ

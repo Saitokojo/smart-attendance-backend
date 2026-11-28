@@ -173,18 +173,17 @@ CREATE TABLE IF NOT EXISTS attendance_disputes (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- 13. AUDIT_LOGS TABLE (Immutable Record)
+-- 13. AUDIT_LOGS TABLE (Immutable Record aligned with AuditLog Entity)
 CREATE TABLE IF NOT EXISTS audit_logs (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT REFERENCES users(id),
+    username VARCHAR(100),
     action VARCHAR(100) NOT NULL,
-    entity_name VARCHAR(100) NOT NULL,
-    entity_id BIGINT NOT NULL,
-    old_value JSONB,
-    new_value JSONB,
+    details TEXT,
     ip_address VARCHAR(50),
-    user_agent VARCHAR(255),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    execution_time_ms BIGINT,
+    status VARCHAR(30) DEFAULT 'SUCCESS',
+    timestamp TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 -- 14. NOTIFICATIONS TABLE

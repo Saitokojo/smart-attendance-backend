@@ -30,16 +30,26 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        // 1. ពិនិត្យ Email ស្ទួន
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new IllegalArgumentException("Email នេះត្រូវបានចុះឈ្មោះរួចហើយ! (Email already in use)");
+        String email = (request.getEmail() != null && !request.getEmail().isBlank())
+                ? request.getEmail().toLowerCase().trim() : null;
+        String phone = (request.getPhone() != null && !request.getPhone().isBlank())
+                ? request.getPhone().trim() : null;
+        String studentCode = (request.getStudentCode() != null && !request.getStudentCode().isBlank())
+                ? request.getStudentCode().trim().toUpperCase() : null;
+
+        if (email == null && phone == null && studentCode == null) {
+            throw new IllegalArgumentException("សូមបញ្ចូលលេខទូរស័ព្ទ Email ឬអត្តលេខកាតនិស្សិត (Phone, Email, or Student ID is required)");
         }
 
-        // 2. ពិនិត្យ Student Code ស្ទួន (បើមាន)
-        if (request.getStudentCode() != null && !request.getStudentCode().isBlank()) {
-            if (userRepository.existsByStudentCode(request.getStudentCode())) {
-                throw new IllegalArgumentException("លេខកូដសម្គាល់សិស្សនេះមានរួចហើយ! (Student code already exists)");
-            }
+        // 1. ពិនិត្យ Email / Phone / StudentCode ស្ទួន
+        if (email != null && userRepository.existsByEmail(email)) {
+            throw new IllegalArgumentException("Email នេះត្រូវបានចុះឈ្មោះរួចហើយ! (Email already in use)");
+        }
+        if (phone != null && userRepository.existsByPhone(phone)) {
+            throw new IllegalArgumentException("លេខទូរស័ព្ទនេះត្រូវបានចុះឈ្មោះរួចហើយ! (Phone already in use)");
+        }
+        if (studentCode != null && userRepository.existsByStudentCode(studentCode)) {
+            throw new IllegalArgumentException("លេខកូដសម្គាល់សិស្សនេះមានរួចហើយ! (Student code already exists)");
         }
 
         // 3. ស្វែងរក Role និងការពារ Privilege Escalation (Public Register អនុញ្ញាតតែ STUDENT)
@@ -49,16 +59,20 @@ public class AuthServiceImpl implements AuthService {
         }
 
         Role role = roleRepository.findByName(roleName)
-                .orElseThrow(() -> new IllegalArgumentException("មិនស្គាល់ Role: " + roleName + " (ត្រូវប្រើ STUDENT ឬ TEACHER)"));
+                .orElseThrow(() -> new IllegalArgumentException("មិនស្គាល់ Role: " + roleName));
 
         // 4. បង្កើត User ថ្មី និង Hash Password ជាមួយ BCrypt
         User user = User.builder()
-                .name(request.getName())
-                .email(request.getEmail().toLowerCase().trim())
+                .name(request.getName().trim())
+                .email(email)
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
                 .role(role)
-                .studentCode(request.getStudentCode())
-                .phone(request.getPhone())
+                .studentCode(studentCode)
+                .phone(phone)
+                .dateOfBirth(request.getDateOfBirth())
+                .faculty(request.getFaculty())
+                .degree(request.getDegree())
+                .major(request.getMajor())
                 .status("ACTIVE")
                 .build();
 
@@ -75,24 +89,28 @@ public class AuthServiceImpl implements AuthService {
                 .email(savedUser.getEmail())
                 .role(savedUser.getRole().getName())
                 .studentCode(savedUser.getStudentCode())
+                .dateOfBirth(savedUser.getDateOfBirth())
+                .faculty(savedUser.getFaculty())
+                .degree(savedUser.getDegree())
+                .major(savedUser.getMajor())
                 .build();
     }
 
     @Override
     public AuthResponse login(LoginRequest request) {
-        String email = request.getEmail().toLowerCase().trim();
+        String identifier = request.getEmail().trim();
 
-        // 1. ផ្ទៀងផ្ទាត់ Email និង Password តាមរយៈ AuthenticationManager (រួមទាំង Disabled check)
+        // 1. ផ្ទៀងផ្ទាត់ Email ឬ Student ID (ឧ. TB00081) និង Password តាមរយៈ AuthenticationManager
         try {
             authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(email, request.getPassword())
+                    new UsernamePasswordAuthenticationToken(identifier, request.getPassword())
             );
         } catch (BadCredentialsException e) {
-            throw new BadCredentialsException("Email ឬ Password មិនត្រឹមត្រូវឡើយ! (Invalid email or password)");
+            throw new BadCredentialsException("Email/Student ID ឬ Password មិនត្រឹមត្រូវឡើយ! (Invalid credentials)");
         }
 
-        // 2. ទាញយក User ពី Database
-        User user = userRepository.findByEmail(email)
+        // 2. ទាញយក User ពី Database (តាម Email, Card UID, ឬ លេខទូរស័ព្ទ)
+        User user = userRepository.findByIdentifier(identifier)
                 .orElseThrow(() -> new IllegalArgumentException("រកមិនឃើញគណនីនេះក្នុងប្រព័ន្ធទេ!"));
 
         // 3. បង្កើត JWT Token
@@ -106,6 +124,10 @@ public class AuthServiceImpl implements AuthService {
                 .email(user.getEmail())
                 .role(user.getRole().getName())
                 .studentCode(user.getStudentCode())
+                .dateOfBirth(user.getDateOfBirth())
+                .faculty(user.getFaculty())
+                .degree(user.getDegree())
+                .major(user.getMajor())
                 .build();
     }
 }

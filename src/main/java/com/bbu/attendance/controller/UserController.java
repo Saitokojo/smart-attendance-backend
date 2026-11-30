@@ -1,9 +1,11 @@
 package com.bbu.attendance.controller;
 
+import com.bbu.attendance.dto.LinkCardRequest;
 import com.bbu.attendance.dto.StudentDirectoryResponse;
 import com.bbu.attendance.dto.UserRequest;
 import com.bbu.attendance.dto.UserResponse;
 import com.bbu.attendance.service.UserService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -35,6 +37,15 @@ public class UserController {
             Authentication authentication) {
         List<StudentDirectoryResponse> students = userService.getStudentsDirectory(q, authentication.getName());
         return ResponseEntity.ok(students);
+    }
+
+    // PUT /api/users/me/card - និស្សិតភ្ជាប់ Card UID (ឧ. TB00081) ចូលគណនីខ្លួនឯងពេលទទួលបានកាតថ្មី
+    @PutMapping("/me/card")
+    @PreAuthorize("hasRole('STUDENT')")
+    public ResponseEntity<UserResponse> linkMyCard(
+            @Valid @RequestBody LinkCardRequest request,
+            Authentication authentication) {
+        return ResponseEntity.ok(userService.linkMyCard(request, authentication.getName()));
     }
 
     // GET /api/users/{email} - ADMIN និង TEACHER អាចមើល User ទាំងអស់បាន ចំណែក STUDENT មើលបានតែ Profile ផ្ទាល់ខ្លួនប៉ុណ្ណោះ

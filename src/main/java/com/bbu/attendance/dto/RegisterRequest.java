@@ -15,7 +15,6 @@ public class RegisterRequest {
     @NotBlank(message = "ឈ្មោះមិនអាចទទេបានទេ (Name is required)")
     private String name;
 
-    @NotBlank(message = "Email មិនអាចទទេបានទេ (Email is required)")
     @Email(message = "ទម្រង់ Email មិនត្រឹមត្រូវ (Invalid email format)")
     private String email;
 
@@ -26,6 +25,10 @@ public class RegisterRequest {
     @NotBlank(message = "Role មិនអាចទទេបានទេ ត្រូវដាក់ STUDENT ឬ TEACHER")
     private String role; // 'STUDENT' or 'TEACHER'
 
-    private String studentCode; // សម្រាប់សិស្ស (ឧ. BBU-STU-001)
+    private String studentCode; // សម្រាប់សិស្ស (ឧ. TB00081)
     private String phone;
+    private String dateOfBirth;
+    private String faculty;
+    private String degree;
+    private String major;
 }

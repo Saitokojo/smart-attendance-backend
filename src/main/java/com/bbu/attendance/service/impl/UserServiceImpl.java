@@ -2,6 +2,7 @@ package com.bbu.attendance.service.impl;
 
 import com.bbu.attendance.clazz.entity.ClassStudent;
 import com.bbu.attendance.clazz.repository.ClassStudentRepository;
+import com.bbu.attendance.dto.LinkCardRequest;
 import com.bbu.attendance.dto.StudentDirectoryResponse;
 import com.bbu.attendance.dto.UserRequest;
 import com.bbu.attendance.dto.UserResponse;
@@ -57,9 +58,32 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public UserResponse getUserByEmail(String email) {
-        User user = userRepository.findByEmail(email)
+        User user = userRepository.findByIdentifier(email)
+                .or(() -> userRepository.findByEmail(email))
                 .orElseThrow(() -> new RuntimeException("User not found"));
         return mapToResponse(user);
+    }
+
+    @Override
+    @Transactional
+    public UserResponse linkMyCard(LinkCardRequest request, String principalIdentifier) {
+        User user = userRepository.findByIdentifier(principalIdentifier)
+                .or(() -> userRepository.findByEmail(principalIdentifier))
+                .orElseThrow(() -> new RuntimeException("រកមិនឃើញគណនីនិស្សិត!"));
+
+        String normalizedCode = request.studentCode().trim().toUpperCase();
+        if (!normalizedCode.equalsIgnoreCase(user.getStudentCode()) && userRepository.existsByStudentCode(normalizedCode)) {
+            throw new IllegalArgumentException("អត្តលេខកាត " + normalizedCode + " ត្រូវបានភ្ជាប់ជាមួយគណនីផ្សេងរួចហើយ!");
+        }
+
+        user.setStudentCode(normalizedCode);
+        if (request.name() != null && !request.name().isBlank()) user.setName(request.name().trim());
+        if (request.dateOfBirth() != null && !request.dateOfBirth().isBlank()) user.setDateOfBirth(request.dateOfBirth().trim());
+        if (request.faculty() != null && !request.faculty().isBlank()) user.setFaculty(request.faculty().trim());
+        if (request.degree() != null && !request.degree().isBlank()) user.setDegree(request.degree().trim());
+        if (request.major() != null && !request.major().isBlank()) user.setMajor(request.major().trim());
+
+        return mapToResponse(userRepository.save(user));
     }
 
     @Override
@@ -157,7 +181,11 @@ public class UserServiceImpl implements UserService {
                 user.getStudentCode(),
                 user.getEmployeeCode(),
                 user.getRole().getName(),
-                user.getStatus()
+                user.getStatus(),
+                user.getDateOfBirth(),
+                user.getFaculty(),
+                user.getDegree(),
+                user.getMajor()
         );
     }
 }

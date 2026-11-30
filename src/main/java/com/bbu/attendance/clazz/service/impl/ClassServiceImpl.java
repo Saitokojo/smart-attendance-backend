@@ -57,7 +57,8 @@ public class ClassServiceImpl implements ClassService {
     @Override
     @Transactional
     public ClassResponse joinClass(JoinClassRequest request, String studentEmail) {
-        User student = userRepository.findByEmail(studentEmail)
+        User student = userRepository.findByIdentifier(studentEmail)
+                .or(() -> userRepository.findByEmail(studentEmail))
                 .orElseThrow(() -> new RuntimeException("រកមិនឃើញគណនីសិស្ស!"));
 
         ClassEntity clazz = classRepository.findByInviteCode(request.inviteCode().toUpperCase().trim())
@@ -93,7 +94,8 @@ public class ClassServiceImpl implements ClassService {
     @Override
     @Transactional(readOnly = true)
     public List<ClassResponse> getEnrolledClassesForStudent(String studentEmail) {
-        User student = userRepository.findByEmail(studentEmail)
+        User student = userRepository.findByIdentifier(studentEmail)
+                .or(() -> userRepository.findByEmail(studentEmail))
                 .orElseThrow(() -> new RuntimeException("រកមិនឃើញគណនីសិស្ស!"));
         return classStudentRepository.findByStudentId(student.getId()).stream()
                 .map(cs -> mapToResponse(cs.getClassEntity()))

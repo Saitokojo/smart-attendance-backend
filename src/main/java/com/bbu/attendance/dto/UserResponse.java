@@ -8,5 +8,9 @@ public record UserResponse(
         String studentCode,
         String employeeCode,
         String roleName,
-        String status
+        String status,
+        String dateOfBirth,
+        String faculty,
+        String degree,
+        String major
 ) {}

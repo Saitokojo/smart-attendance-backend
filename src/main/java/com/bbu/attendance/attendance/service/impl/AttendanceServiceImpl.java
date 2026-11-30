@@ -77,10 +77,11 @@ public class AttendanceServiceImpl implements AttendanceService {
     public AttendanceCheckInResponse checkInStudent(AttendanceCheckInRequest request, String studentUsername, String clientIp) {
         log.info("Processing 10-Step Check-in Pipeline for student: {}", studentUsername);
 
-        // ជំហានទី ១៖ ផ្ទៀងផ្ទាត់ Student Identity
+        // ជំហានទី ១៖ ផ្ទៀងផ្ទាត់ Student Identity (តាម Email, Card UID, ឬ លេខទូរស័ព្ទ)
         Long studentId = 1L;
         if (userRepository != null && studentUsername != null) {
-            User student = userRepository.findByEmail(studentUsername)
+            User student = userRepository.findByIdentifier(studentUsername)
+                    .or(() -> userRepository.findByEmail(studentUsername))
                     .orElseThrow(() -> new IllegalArgumentException("រកមិនឃើញគណនីនិស្សិតក្នុងប្រព័ន្ធឡើយ!"));
             studentId = student.getId();
         }

@@ -23,7 +23,8 @@ public class DeviceServiceImpl implements DeviceService {
     @Override
     @Transactional
     public DeviceResponse bindDevice(DeviceBindRequest request, String userEmail) {
-        User user = userRepository.findByEmail(userEmail)
+        User user = userRepository.findByIdentifier(userEmail)
+                .or(() -> userRepository.findByEmail(userEmail))
                 .orElseThrow(() -> new RuntimeException("រកមិនឃើញគណនីអ្នកប្រើប្រាស់!"));
 
         String reqUuid = request.deviceUuid().trim();
@@ -60,7 +61,8 @@ public class DeviceServiceImpl implements DeviceService {
     @Override
     @Transactional(readOnly = true)
     public DeviceResponse getMyDevice(String userEmail) {
-        User user = userRepository.findByEmail(userEmail)
+        User user = userRepository.findByIdentifier(userEmail)
+                .or(() -> userRepository.findByEmail(userEmail))
                 .orElseThrow(() -> new RuntimeException("រកមិនឃើញគណនី!"));
 
         Device device = deviceRepository.findByUserIdAndIsActiveTrue(user.getId())

@@ -33,11 +33,23 @@ public class User {
     @Column(nullable = false, length = 150)
     private String name;
 
-    @Column(nullable = false, unique = true, length = 150)
+    @Column(unique = true, length = 150)
     private String email;
 
-    @Column(length = 30)
+    @Column(unique = true, length = 30)
     private String phone;
+
+    @Column(name = "date_of_birth", length = 60)
+    private String dateOfBirth;
+
+    @Column(length = 150)
+    private String faculty;
+
+    @Column(length = 100)
+    private String degree;
+
+    @Column(length = 150)
+    private String major;
 
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
@@ -53,4 +65,14 @@ public class User {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    public String resolvePrincipal() {
+        if (email != null && !email.isBlank()) {
+            return email;
+        }
+        if (studentCode != null && !studentCode.isBlank()) {
+            return studentCode;
+        }
+        return phone;
+    }
 }

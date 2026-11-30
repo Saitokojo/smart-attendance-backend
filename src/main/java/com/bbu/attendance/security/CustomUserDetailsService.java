@@ -18,15 +18,15 @@ public class CustomUserDetailsService implements UserDetailsService {
     private final UserRepository userRepository;
 
     @Override
-    public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new UsernameNotFoundException("រកមិនឃើញអ្នកប្រើប្រាស់ជាមួយ Email: " + email));
+    public UserDetails loadUserByUsername(String identifier) throws UsernameNotFoundException {
+        User user = userRepository.findByIdentifier(identifier)
+                .orElseThrow(() -> new UsernameNotFoundException("រកមិនឃើញអ្នកប្រើប្រាស់: " + identifier));
 
         // ពិនិត្យមើលស្ថានភាពគណនី (Status: ACTIVE / SUSPENDED / INACTIVE)
         boolean isEnabled = "ACTIVE".equalsIgnoreCase(user.getStatus());
 
         return new org.springframework.security.core.userdetails.User(
-                user.getEmail(),
+                user.resolvePrincipal(),
                 user.getPasswordHash(),
                 isEnabled,
                 true, // accountNonExpired

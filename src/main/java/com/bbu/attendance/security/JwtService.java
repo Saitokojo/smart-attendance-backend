@@ -41,7 +41,7 @@ public class JwtService {
         if (user.getStudentCode() != null) {
             extraClaims.put("studentCode", user.getStudentCode());
         }
-        return buildToken(extraClaims, user.getEmail(), jwtExpiration);
+        return buildToken(extraClaims, user.resolvePrincipal(), jwtExpiration);
     }
 
     private String buildToken(Map<String, Object> extraClaims, String subject, long expiration) {

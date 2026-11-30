@@ -17,4 +17,8 @@ public class AuthResponse {
     private String email;
     private String role;
     private String studentCode;
+    private String dateOfBirth;
+    private String faculty;
+    private String degree;
+    private String major;
 }

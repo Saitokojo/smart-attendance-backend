@@ -19,11 +19,11 @@ public class RegisterRequest {
     private String email;
 
     @NotBlank(message = "Password មិនអាចទទេបានទេ (Password is required)")
-    @Size(min = 6, message = "Password ត្រូវមានយ៉ាងតិច ៦ ខ្ទង់ (Password must be at least 6 characters)")
+    @Size(min = 8, message = "Password ត្រូវមានយ៉ាងតិច ៨ ខ្ទង់ (Password must be at least 8 characters)")
     private String password;
 
-    @NotBlank(message = "Role មិនអាចទទេបានទេ ត្រូវដាក់ STUDENT ឬ TEACHER")
-    private String role; // 'STUDENT' or 'TEACHER'
+    @NotBlank(message = "Role មិនអាចទទេបានទេ ត្រូវដាក់ STUDENT")
+    private String role; // Public registration only assigns STUDENT; TEACHER/ADMIN are created by Admin
 
     private String studentCode; // សម្រាប់សិស្ស (ឧ. TB00081)
     private String phone;

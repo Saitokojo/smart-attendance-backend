@@ -26,6 +26,14 @@ public class QrNonceServiceImpl implements QrNonceService {
     }
 
     @Override
+    public void assertNonceActive(String nonce) {
+        if (!redisNonceRepository.hasNonce(nonce)) {
+            log.warn("Nonce {} not found in Redis or already expired", nonce);
+            throw new QrExpiredException("QR Code has expired or is invalid. Please scan the current live code.");
+        }
+    }
+
+    @Override
     public void validateAndConsumeNonce(String nonce) {
         if (!redisNonceRepository.hasNonce(nonce)) {
             log.warn("Nonce {} not found in Redis or already expired/consumed", nonce);

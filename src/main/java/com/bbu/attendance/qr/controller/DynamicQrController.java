@@ -5,30 +5,33 @@ import com.bbu.attendance.qr.dto.GenerateQrResponse;
 import com.bbu.attendance.qr.dto.VerifyQrRequest;
 import com.bbu.attendance.qr.dto.VerifyQrResponse;
 import com.bbu.attendance.qr.service.DynamicQrService;
+import com.bbu.attendance.security.SessionAccessGuard;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-/**
- * REST Controller សម្រាប់ Dynamic QR Code Endpoints (/api/qr)
- * - GET /api/qr/session/{sessionId}/generate (គ្រូ generate QR Token ថ្មី)
- * - POST /api/qr/verify (សិស្សផ្ទៀងផ្ទាត់ QR Token)
- */
 @RestController
 @RequestMapping("/api/qr")
 @RequiredArgsConstructor
 public class DynamicQrController {
 
     private final DynamicQrService dynamicQrService;
+    @Autowired(required = false)
+    private SessionAccessGuard sessionAccessGuard;
 
     @GetMapping("/session/{sessionId}/generate")
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     public ResponseEntity<ApiResponse<GenerateQrResponse>> generateQr(
             @PathVariable Long sessionId,
-            @RequestParam(required = false) Integer ttlSeconds) {
+            @RequestParam(required = false) Integer ttlSeconds,
+            Authentication authentication) {
+        if (sessionAccessGuard != null) {
+            sessionAccessGuard.requireAccessibleSession(sessionId, authentication);
+        }
         GenerateQrResponse response = (ttlSeconds == null)
                 ? dynamicQrService.generateRollingQr(sessionId)
                 : dynamicQrService.generateRollingQr(sessionId, ttlSeconds);

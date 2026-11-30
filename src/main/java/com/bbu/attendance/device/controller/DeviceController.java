@@ -53,7 +53,11 @@ public class DeviceController {
             Authentication authentication,
             HttpServletRequest servletRequest) {
         long start = System.currentTimeMillis();
-        deviceService.resetDevice(deviceId);
+        if (deviceService instanceof com.bbu.attendance.device.service.impl.DeviceServiceImpl impl) {
+            impl.resetDevice(deviceId, authentication);
+        } else {
+            deviceService.resetDevice(deviceId);
+        }
         auditLogService.logAsync(null, authentication != null ? authentication.getName() : "SYSTEM", "DEVICE_RESET",
                 "Reset deviceId=" + deviceId, servletRequest.getRemoteAddr(),
                 System.currentTimeMillis() - start, "SUCCESS");
@@ -68,7 +72,11 @@ public class DeviceController {
             Authentication authentication,
             HttpServletRequest servletRequest) {
         long start = System.currentTimeMillis();
-        deviceService.resetDeviceByStudentId(studentId);
+        if (deviceService instanceof com.bbu.attendance.device.service.impl.DeviceServiceImpl impl) {
+            impl.resetDeviceByStudentId(studentId, authentication);
+        } else {
+            deviceService.resetDeviceByStudentId(studentId);
+        }
         auditLogService.logAsync(studentId, authentication != null ? authentication.getName() : "SYSTEM", "DEVICE_RESET_BY_STUDENT",
                 "Reset device for studentId=" + studentId, servletRequest.getRemoteAddr(),
                 System.currentTimeMillis() - start, "SUCCESS");

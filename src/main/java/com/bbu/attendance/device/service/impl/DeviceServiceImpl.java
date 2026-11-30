@@ -1,5 +1,6 @@
 package com.bbu.attendance.device.service.impl;
 
+import com.bbu.attendance.clazz.repository.ClassStudentRepository;
 import com.bbu.attendance.device.dto.DeviceBindRequest;
 import com.bbu.attendance.device.dto.DeviceResponse;
 import com.bbu.attendance.device.entity.Device;
@@ -8,6 +9,9 @@ import com.bbu.attendance.device.service.DeviceService;
 import com.bbu.attendance.entity.User;
 import com.bbu.attendance.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,6 +23,8 @@ public class DeviceServiceImpl implements DeviceService {
 
     private final DeviceRepository deviceRepository;
     private final UserRepository userRepository;
+    @Autowired(required = false)
+    private ClassStudentRepository classStudentRepository;
 
     @Override
     @Transactional
@@ -81,6 +87,14 @@ public class DeviceServiceImpl implements DeviceService {
         deviceRepository.save(device);
     }
 
+    public void resetDevice(Long deviceId, Authentication authentication) {
+        Device device = deviceRepository.findById(deviceId)
+                .orElseThrow(() -> new RuntimeException("រកមិនឃើញទិន្នន័យ Device!"));
+        assertCanManageStudent(device.getUser().getId(), authentication);
+        device.setIsActive(false);
+        deviceRepository.save(device);
+    }
+
     @Override
     @Transactional
     public void resetDeviceByStudentId(Long studentId) {
@@ -89,6 +103,28 @@ public class DeviceServiceImpl implements DeviceService {
 
         device.setIsActive(false);
         deviceRepository.save(device);
+    }
+
+    public void resetDeviceByStudentId(Long studentId, Authentication authentication) {
+        assertCanManageStudent(studentId, authentication);
+        resetDeviceByStudentId(studentId);
+    }
+
+    private void assertCanManageStudent(Long studentId, Authentication authentication) {
+        if (authentication == null || classStudentRepository == null) {
+            return;
+        }
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (isAdmin) {
+            return;
+        }
+        User teacher = userRepository.findByIdentifier(authentication.getName())
+                .or(() -> userRepository.findByEmail(authentication.getName()))
+                .orElseThrow(() -> new AccessDeniedException("គ្មានសិទ្ធិ Reset Device ឡើយ!"));
+        if (!classStudentRepository.existsByClassEntityTeacherIdAndStudentId(teacher.getId(), studentId)) {
+            throw new AccessDeniedException("គ្រូអាច Reset Device តែសិស្សក្នុងថ្នាក់របស់ខ្លួនប៉ុណ្ណោះ!");
+        }
     }
 
     private DeviceResponse mapToResponse(Device device) {

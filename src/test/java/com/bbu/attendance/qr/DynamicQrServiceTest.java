@@ -67,7 +67,7 @@ class DynamicQrServiceTest {
     }
 
     @Test
-    @DisplayName("2. verifyStudentScan with valid token should succeed and burn nonce")
+    @DisplayName("2. verifyStudentScan with valid token should succeed without prematurely burning nonce")
     void testVerifyStudentScan_validToken_shouldSucceed() {
         Long sessionId = 101L;
         String studentUsername = "sokha_student";
@@ -98,7 +98,8 @@ class DynamicQrServiceTest {
         assertEquals(sessionId, response.getSessionId());
         assertEquals(studentUsername, response.getStudentUsername());
 
-        verify(qrNonceService, times(1)).validateAndConsumeNonceForStudent(nonce, studentUsername, 17L);
+        verify(qrNonceService, times(1)).assertNonceActive(nonce);
+        verify(qrNonceService, never()).validateAndConsumeNonceForStudent(anyString(), anyString(), anyLong());
     }
 
     @Test
@@ -216,6 +217,7 @@ class DynamicQrServiceTest {
 
         assertNotNull(response);
         assertTrue(response.isVerified());
-        verify(qrNonceService, times(1)).validateAndConsumeNonceForStudent(nonce, "sokha_student", 62L);
+        verify(qrNonceService, times(1)).assertNonceActive(nonce);
+        verify(qrNonceService, never()).validateAndConsumeNonceForStudent(anyString(), anyString(), anyLong());
     }
 }

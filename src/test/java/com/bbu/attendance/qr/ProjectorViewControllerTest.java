@@ -1,7 +1,9 @@
 package com.bbu.attendance.qr;
 
 import com.bbu.attendance.attendance.entity.AttendanceRecord;
+import com.bbu.attendance.attendance.entity.AttendanceSession;
 import com.bbu.attendance.attendance.service.AttendanceService;
+import com.bbu.attendance.clazz.entity.ClassEntity;
 import com.bbu.attendance.dto.ApiResponse;
 import com.bbu.attendance.qr.controller.ProjectorViewController;
 import com.bbu.attendance.qr.dto.GenerateQrResponse;
@@ -9,6 +11,8 @@ import com.bbu.attendance.qr.dto.LiveRosterItemResponse;
 import com.bbu.attendance.qr.dto.ProjectorQrResponse;
 import com.bbu.attendance.qr.service.DynamicQrService;
 import com.bbu.attendance.qr.service.QrCodeImageGenerator;
+import com.bbu.attendance.room.entity.Room;
+import com.bbu.attendance.security.SessionAccessGuard;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,17 +40,26 @@ class ProjectorViewControllerTest {
     @Mock
     private AttendanceService attendanceService;
 
+    @Mock
+    private SessionAccessGuard sessionAccessGuard;
+
     private ProjectorViewController projectorViewController;
 
     @BeforeEach
     void setUp() {
-        projectorViewController = new ProjectorViewController(dynamicQrService, qrCodeImageGenerator, attendanceService);
+        projectorViewController = new ProjectorViewController(dynamicQrService, qrCodeImageGenerator, attendanceService, sessionAccessGuard);
     }
 
     @Test
-    @DisplayName("1. getProjectorQr should return ProjectorQrResponse with base64 image and 15s countdown")
+    @DisplayName("1. getProjectorQr should return ProjectorQrResponse with dynamic Class, Room, and 15s countdown")
     void testGetProjectorQr_shouldReturnResponse() {
         Long sessionId = 101L;
+        AttendanceSession mockSession = AttendanceSession.builder()
+                .id(sessionId)
+                .classEntity(ClassEntity.builder().code("CS-301").name("Advanced Software Engineering").build())
+                .room(Room.builder().roomCode("LAB-302").build())
+                .build();
+        when(sessionAccessGuard.requireAccessibleSession(eq(sessionId), any())).thenReturn(mockSession);
 
         GenerateQrResponse qr = GenerateQrResponse.builder()
                 .sessionId(sessionId)

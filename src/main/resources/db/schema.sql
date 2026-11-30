@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS rooms (
     floor_number INT NOT NULL DEFAULT 1,
     latitude DECIMAL(10, 8) NOT NULL,
     longitude DECIMAL(11, 8) NOT NULL,
-    geofence_radius DECIMAL(5, 2) DEFAULT 40.00,
+    geofence_radius DECIMAL(5, 2) DEFAULT 40.00 CHECK (geofence_radius BETWEEN 5.00 AND 1000.00),
     status VARCHAR(30) DEFAULT 'ACTIVE'
 );
 
@@ -84,10 +84,11 @@ CREATE TABLE IF NOT EXISTS class_schedules (
     id BIGSERIAL PRIMARY KEY,
     class_id BIGINT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
     room_id INT NOT NULL REFERENCES rooms(id),
-    day_of_week INT NOT NULL, -- 1: Monday, 7: Sunday
+    day_of_week INT NOT NULL CHECK (day_of_week BETWEEN 1 AND 7), -- 1: Monday, 7: Sunday
     start_time TIME NOT NULL,
     end_time TIME NOT NULL,
-    status VARCHAR(30) DEFAULT 'ACTIVE'
+    status VARCHAR(30) DEFAULT 'ACTIVE',
+    CONSTRAINT chk_schedule_time_order CHECK (end_time > start_time)
 );
 
 -- 8. ATTENDANCE_SESSIONS TABLE
@@ -107,21 +108,20 @@ CREATE TABLE IF NOT EXISTS attendance_sessions (
     closed_at TIMESTAMP WITH TIME ZONE
 );
 
--- 9. ATTENDANCE_RECORDS TABLE (7-Factor Verification)
+-- 9. ATTENDANCE_RECORDS TABLE (Aligned 1:1 with AttendanceRecord.java Entity)
 CREATE TABLE IF NOT EXISTS attendance_records (
     id BIGSERIAL PRIMARY KEY,
     session_id BIGINT NOT NULL REFERENCES attendance_sessions(id),
     student_id BIGINT NOT NULL REFERENCES users(id),
-    status VARCHAR(30) NOT NULL, -- 'PRESENT', 'LATE', 'ABSENT', 'EXCUSED', 'N/A'
-    check_in_time TIMESTAMP WITH TIME ZONE,
-    client_latitude DECIMAL(10, 8),
-    client_longitude DECIMAL(11, 8),
-    client_ip VARCHAR(50),
-    device_id BIGINT REFERENCES devices(id),
-    biometric_verified BOOLEAN DEFAULT FALSE,
-    wifi_ip_verified BOOLEAN DEFAULT FALSE,
-    location_verified BOOLEAN DEFAULT FALSE,
-    qr_verified BOOLEAN DEFAULT FALSE,
+    student_username VARCHAR(150) NOT NULL,
+    device_uuid VARCHAR(255) NOT NULL,
+    student_latitude DECIMAL(11, 8),
+    student_longitude DECIMAL(11, 8),
+    distance_meters DOUBLE PRECISION,
+    ip_address VARCHAR(50),
+    verification_method VARCHAR(100) NOT NULL DEFAULT 'MULTI_FACTOR_DYNAMIC_QR_GPS_DEVICE',
+    status VARCHAR(30) NOT NULL CHECK (status IN ('PRESENT', 'LATE', 'ABSENT', 'EXCUSED', 'N/A')),
+    verified_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     is_manual_override BOOLEAN DEFAULT FALSE,
     override_by BIGINT REFERENCES users(id),
     override_reason TEXT,
@@ -208,6 +208,19 @@ CREATE INDEX IF NOT EXISTS idx_attendance_records_student ON attendance_records(
 CREATE INDEX IF NOT EXISTS idx_attendance_sessions_class ON attendance_sessions(class_id);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action);
 
+-- Enforce immutability on audit_logs (prevent UPDATE / DELETE at DB level)
+CREATE OR REPLACE FUNCTION prevent_audit_log_mutation()
+RETURNS TRIGGER AS $$
+BEGIN
+    RAISE EXCEPTION 'audit_logs is immutable: % is not allowed', TG_OP;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_audit_logs_immutable ON audit_logs;
+CREATE TRIGGER trg_audit_logs_immutable
+BEFORE UPDATE OR DELETE ON audit_logs
+FOR EACH ROW EXECUTE FUNCTION prevent_audit_log_mutation();
+
 -- ====================================================================
 -- INITIAL SEED DATA
 -- ====================================================================
@@ -219,10 +232,14 @@ INSERT INTO roles (id, name, description) VALUES
 (3, 'ADMIN', 'System Administrator Role')
 ON CONFLICT (id) DO NOTHING;
 
+SELECT setval(pg_get_serial_sequence('roles', 'id'), COALESCE((SELECT MAX(id) FROM roles), 1), true);
+
 -- Insert Sample Rooms (Build Bright University - Sample Campus)
 INSERT INTO rooms (id, room_code, building_name, floor_number, latitude, longitude, geofence_radius) VALUES
 (1, 'ROOM-402', 'Building B', 4, 11.55640000, 104.92820000, 40.00),
 (2, 'ROOM-201', 'Building A', 2, 11.55650000, 104.92810000, 40.00)
 ON CONFLICT (id) DO NOTHING;
+
+SELECT setval(pg_get_serial_sequence('rooms', 'id'), COALESCE((SELECT MAX(id) FROM rooms), 1), true);
 
 -- Initial Admin account is seeded securely by DataInitializer.java on startup

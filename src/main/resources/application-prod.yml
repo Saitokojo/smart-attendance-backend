@@ -1,0 +1,30 @@
+# Production Profile (SPRING_PROFILES_ACTIVE=prod)
+# Zero hardcoded secrets or ddl-auto=update allowed in production.
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
+
+application:
+  security:
+    jwt:
+      secret-key: ${JWT_SECRET}
+      expiration: ${JWT_EXPIRATION:86400000}
+
+app:
+  qr:
+    secret-key: ${QR_SECRET_KEY}
+  admin:
+    email: ${ADMIN_EMAIL}
+    initial-password: ${ADMIN_INITIAL_PASSWORD}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}

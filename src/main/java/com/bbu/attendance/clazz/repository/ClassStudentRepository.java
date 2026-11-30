@@ -11,6 +11,8 @@ import java.util.List;
 public interface ClassStudentRepository extends JpaRepository<ClassStudent, Long> {
     boolean existsByClassEntityIdAndStudentId(Long classId, Long studentId);
 
+    boolean existsByClassEntityTeacherIdAndStudentId(Long teacherId, Long studentId);
+
     @Query("SELECT cs FROM ClassStudent cs JOIN FETCH cs.student WHERE cs.classEntity.id = :classId")
     List<ClassStudent> findByClassEntityId(Long classId);
 

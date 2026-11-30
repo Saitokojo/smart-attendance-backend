@@ -3,7 +3,9 @@ package com.bbu.attendance.attendance.service.impl;
 import com.bbu.attendance.attendance.dto.AttendanceCheckInRequest;
 import com.bbu.attendance.attendance.dto.AttendanceCheckInResponse;
 import com.bbu.attendance.attendance.entity.AttendanceRecord;
+import com.bbu.attendance.attendance.entity.AttendanceSession;
 import com.bbu.attendance.attendance.repository.AttendanceRepository;
+import com.bbu.attendance.attendance.repository.AttendanceSessionRepository;
 import com.bbu.attendance.attendance.service.AttendanceService;
 import com.bbu.attendance.common.exception.InvalidQrException;
 import com.bbu.attendance.common.exception.QrExpiredException;
@@ -15,6 +17,7 @@ import com.bbu.attendance.qr.dto.DynamicQrPayload;
 import com.bbu.attendance.qr.service.QrCryptoService;
 import com.bbu.attendance.qr.service.QrNonceService;
 import com.bbu.attendance.repository.UserRepository;
+import com.bbu.attendance.room.entity.Room;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -40,6 +43,7 @@ public class AttendanceServiceImpl implements AttendanceService {
     private final QrNonceService qrNonceService;
     private final UserRepository userRepository;
     private final DeviceRepository deviceRepository;
+    private final AttendanceSessionRepository sessionRepository;
 
     @Value("${app.qr.validity-seconds:15}")
     private int validitySeconds;
@@ -47,9 +51,9 @@ public class AttendanceServiceImpl implements AttendanceService {
     @Value("${app.qr.clock-skew-seconds:2}")
     private int clockSkewSeconds;
 
-    private static final BigDecimal ROOM_LAT = new BigDecimal("11.55637380");
-    private static final BigDecimal ROOM_LON = new BigDecimal("104.92820990");
-    private static final BigDecimal ROOM_RADIUS = new BigDecimal("40.00");
+    private static final BigDecimal DEFAULT_ROOM_LAT = new BigDecimal("11.55637380");
+    private static final BigDecimal DEFAULT_ROOM_LON = new BigDecimal("104.92820990");
+    private static final BigDecimal DEFAULT_ROOM_RADIUS = new BigDecimal("40.00");
 
     @Autowired
     public AttendanceServiceImpl(
@@ -57,19 +61,21 @@ public class AttendanceServiceImpl implements AttendanceService {
             QrCryptoService qrCryptoService,
             QrNonceService qrNonceService,
             @Autowired(required = false) UserRepository userRepository,
-            @Autowired(required = false) DeviceRepository deviceRepository) {
+            @Autowired(required = false) DeviceRepository deviceRepository,
+            @Autowired(required = false) AttendanceSessionRepository sessionRepository) {
         this.attendanceRepository = attendanceRepository;
         this.qrCryptoService = qrCryptoService;
         this.qrNonceService = qrNonceService;
         this.userRepository = userRepository;
         this.deviceRepository = deviceRepository;
+        this.sessionRepository = sessionRepository;
     }
 
     public AttendanceServiceImpl(
             AttendanceRepository attendanceRepository,
             QrCryptoService qrCryptoService,
             QrNonceService qrNonceService) {
-        this(attendanceRepository, qrCryptoService, qrNonceService, null, null);
+        this(attendanceRepository, qrCryptoService, qrNonceService, null, null, null);
     }
 
     @Override
@@ -107,22 +113,46 @@ public class AttendanceServiceImpl implements AttendanceService {
             throw new QrExpiredException("កូដ QR នេះបានផុតកំណត់សុពលភាពហើយ (> " + effectiveValidity + " វិនាទី)!");
         }
 
-        // ជំហានទី ៥៖ Redis Nonce Per-Student Atomic Burn (សិស្ស ៤០ នាក់ស្កេន QR តែមួយបាន តែម្នាក់ស្កេនបានតែ ១ ដង)
-        String studentKey = (studentUsername != null && !studentUsername.isBlank()) ? studentUsername : String.valueOf(studentId);
-        qrNonceService.validateAndConsumeNonceForStudent(payload.getNonce(), studentKey, effectiveValidity + clockSkewSeconds);
-
-        // ជំហានទី ៦៖ GPS Geofence Range Verification (Haversine Formula <= 40 ម៉ែត្រ)
-        double distance = GeoUtils.calculateDistanceMeters(request.getLatitude(), request.getLongitude(), ROOM_LAT, ROOM_LON);
-        if (distance > ROOM_RADIUS.doubleValue()) {
-            throw new RuntimeException("អ្នកស្ថិតនៅក្រៅបរិវេណបន្ទប់រៀន! ចម្ងាយបច្ចុប្បន្ន " + String.format("%.2f", distance) + "m លើសពីកម្រិតកំណត់ 40.0m។");
+        // ជំហានទី ៥៖ ផ្ទៀងផ្ទាត់ GPS Coordinates & Geofence Range (ទាញ Room ពិតពី Database Session)
+        if (request.getLatitude() == null || request.getLongitude() == null) {
+            throw new IllegalArgumentException("សូមបើក GPS Location ជាមុនសិនមុនពេលស្កេនវត្តមាន!");
+        }
+        double lat = request.getLatitude().doubleValue();
+        double lon = request.getLongitude().doubleValue();
+        if (lat < -90.0 || lat > 90.0 || lon < -180.0 || lon > 180.0) {
+            throw new IllegalArgumentException("តម្លៃ GPS Coordinates មិនត្រឹមត្រូវឡើយ!");
         }
 
-        // ជំហានទី ៧៖ ពិនិត្យ Duplicate Check-in Guard (មិនឱ្យកត់វត្តមានជាន់គ្នា)
+        BigDecimal targetLat = DEFAULT_ROOM_LAT;
+        BigDecimal targetLon = DEFAULT_ROOM_LON;
+        BigDecimal targetRadius = DEFAULT_ROOM_RADIUS;
+        if (sessionRepository != null) {
+            AttendanceSession session = sessionRepository.findWithDetailsById(request.getSessionId())
+                    .orElseThrow(() -> new IllegalArgumentException("រកមិនឃើញ Session លេខ " + request.getSessionId() + " ក្នុងប្រព័ន្ធឡើយ!"));
+            if (!"ACTIVE".equalsIgnoreCase(session.getStatus())) {
+                throw new IllegalStateException("Session នេះត្រូវបានបិទរួចហើយ មិនអាចកត់វត្តមានបានទៀតទេ!");
+            }
+            Room room = session.getRoom();
+            if (room != null && room.getLatitude() != null && room.getLongitude() != null) {
+                targetLat = room.getLatitude();
+                targetLon = room.getLongitude();
+                if (room.getGeofenceRadius() != null) {
+                    targetRadius = room.getGeofenceRadius();
+                }
+            }
+        }
+
+        double distance = GeoUtils.calculateDistanceMeters(request.getLatitude(), request.getLongitude(), targetLat, targetLon);
+        if (distance > targetRadius.doubleValue()) {
+            throw new RuntimeException("អ្នកស្ថិតនៅក្រៅបរិវេណបន្ទប់រៀន! ចម្ងាយបច្ចុប្បន្ន " + String.format("%.2f", distance) + "m លើសពីកម្រិតកំណត់ " + targetRadius + "m។");
+        }
+
+        // ជំហានទី ៦៖ ពិនិត្យ Duplicate Check-in Guard (មិនឱ្យកត់វត្តមានជាន់គ្នា)
         if (attendanceRepository.existsBySessionIdAndStudentId(request.getSessionId(), studentId)) {
             throw new RuntimeException("អ្នកបានកត់វត្តមានក្នុង Session នេះរួចរាល់ហើយ!");
         }
 
-        // ជំហានទី ៨៖ Anti-Proxy Device UUID Verification (ត្រូវគ្នានឹងទូរស័ព្ទដែលបាន Bind)
+        // ជំហានទី ៧៖ Anti-Proxy Device UUID Verification (ត្រូវគ្នានឹងទូរស័ព្ទដែលបាន Bind)
         if (deviceRepository != null) {
             Device boundDevice = deviceRepository.findByUserIdAndIsActiveTrue(studentId)
                     .orElseThrow(() -> new RuntimeException("សូមចងភ្ជាប់ឧបករណ៍ទូរស័ព្ទ (Bind Device) ជាមុនសិនមុនពេលស្កេនវត្តមាន!"));
@@ -130,6 +160,10 @@ public class AttendanceServiceImpl implements AttendanceService {
                 throw new RuntimeException("ឧបករណ៍ទូរស័ព្ទនេះមិនត្រូវគ្នានឹងទូរស័ព្ទដែលបានចុះឈ្មោះឡើយ! (Anti-Proxy Guard)");
             }
         }
+
+        // ជំហានទី ៨៖ Redis Nonce Per-Student Atomic Burn (ដំណាក់កាលចុងក្រោយមុន Save ដើម្បីកុំឱ្យអស់ Nonce បើបរាជ័យ GPS/Device)
+        String studentKey = (studentUsername != null && !studentUsername.isBlank()) ? studentUsername : String.valueOf(studentId);
+        qrNonceService.validateAndConsumeNonceForStudent(payload.getNonce(), studentKey, effectiveValidity + clockSkewSeconds);
 
         // ជំហានទី ៩ & ១០៖ បង្កើត និងរក្សាទុកកំណត់ត្រាវត្តមានផ្លូវការ & ឆ្លើយតប
         AttendanceRecord record = AttendanceRecord.builder()

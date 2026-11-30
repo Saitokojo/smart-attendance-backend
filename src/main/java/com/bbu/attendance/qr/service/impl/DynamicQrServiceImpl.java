@@ -1,5 +1,7 @@
 package com.bbu.attendance.qr.service.impl;
 
+import com.bbu.attendance.attendance.entity.AttendanceSession;
+import com.bbu.attendance.attendance.repository.AttendanceSessionRepository;
 import com.bbu.attendance.common.exception.InvalidQrException;
 import com.bbu.attendance.common.exception.QrExpiredException;
 import com.bbu.attendance.qr.dto.DynamicQrPayload;
@@ -9,8 +11,8 @@ import com.bbu.attendance.qr.dto.VerifyQrResponse;
 import com.bbu.attendance.qr.service.DynamicQrService;
 import com.bbu.attendance.qr.service.QrCryptoService;
 import com.bbu.attendance.qr.service.QrNonceService;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -24,11 +26,25 @@ import java.util.UUID;
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class DynamicQrServiceImpl implements DynamicQrService {
 
     private final QrCryptoService qrCryptoService;
     private final QrNonceService qrNonceService;
+    private final AttendanceSessionRepository sessionRepository;
+
+    @Autowired
+    public DynamicQrServiceImpl(
+            QrCryptoService qrCryptoService,
+            QrNonceService qrNonceService,
+            @Autowired(required = false) AttendanceSessionRepository sessionRepository) {
+        this.qrCryptoService = qrCryptoService;
+        this.qrNonceService = qrNonceService;
+        this.sessionRepository = sessionRepository;
+    }
+
+    public DynamicQrServiceImpl(QrCryptoService qrCryptoService, QrNonceService qrNonceService) {
+        this(qrCryptoService, qrNonceService, null);
+    }
 
     private static final int MIN_VALIDITY_SECONDS = 15;
     private static final int MAX_VALIDITY_SECONDS = 900; // Up to 15 minutes
@@ -49,7 +65,17 @@ public class DynamicQrServiceImpl implements DynamicQrService {
         int effectiveValidity = resolveEffectiveValidity(customValiditySeconds);
         long now = Instant.now().getEpochSecond();
         String nonce = UUID.randomUUID().toString();
-        String courseCode = "CS-" + sessionId; // Dynamic course identifier
+        String courseCode = "CS-" + sessionId;
+        if (sessionRepository != null) {
+            AttendanceSession session = sessionRepository.findWithDetailsById(sessionId)
+                    .orElseThrow(() -> new IllegalArgumentException("រកមិនឃើញ Session លេខ " + sessionId + " ក្នុងប្រព័ន្ធឡើយ!"));
+            if (!"ACTIVE".equalsIgnoreCase(session.getStatus())) {
+                throw new IllegalStateException("Session នេះត្រូវបានបិទរួចហើយ មិនអាចបង្កើត QR បានទេ!");
+            }
+            if (session.getClassEntity() != null && session.getClassEntity().getCode() != null) {
+                courseCode = session.getClassEntity().getCode();
+            }
+        }
 
         String signature = (customValiditySeconds == null)
                 ? qrCryptoService.generateSignature(sessionId, courseCode, now, nonce)
@@ -115,8 +141,8 @@ public class DynamicQrServiceImpl implements DynamicQrService {
             throw new QrExpiredException("QR Token timestamp has expired (> " + effectiveValidity + "s)");
         }
 
-        // 4. Redis Nonce Per-Student Consumption (Allows whole class to scan, blocks per-student replay)
-        qrNonceService.validateAndConsumeNonceForStudent(payload.getNonce(), studentUsername, effectiveValidity + clockSkewSeconds);
+        // 4. Verify Nonce is active in Redis WITHOUT consuming it (check-in performs the atomic per-student burn)
+        qrNonceService.assertNonceActive(payload.getNonce());
 
         log.info("Student {} successfully verified QR for Session {}", studentUsername, request.getSessionId());
 

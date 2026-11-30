@@ -273,4 +273,33 @@ class AttendanceServiceTest {
         assertEquals("sokha", actualList.get(0).getStudentUsername());
         verify(attendanceRepository, times(1)).findBySessionIdOrderByVerifiedAtDesc(sessionId);
     }
+
+    @Test
+    @DisplayName("8. BUG-01: checkInStudent outside geofence must NOT burn Redis nonce")
+    void testCheckInStudent_outOfGeofence_shouldNotBurnNonce() {
+        Long sessionId = 101L;
+        String nonce = UUID.randomUUID().toString();
+        AttendanceCheckInRequest request = AttendanceCheckInRequest.builder()
+                .sessionId(sessionId)
+                .qrToken("valid-token")
+                .deviceUuid("device-1")
+                .latitude(new BigDecimal("11.60000000")) // Far outside room radius
+                .longitude(new BigDecimal("104.95000000"))
+                .build();
+
+        DynamicQrPayload payload = DynamicQrPayload.builder()
+                .sessionId(sessionId)
+                .timestamp(Instant.now().getEpochSecond())
+                .nonce(nonce)
+                .build();
+
+        when(qrCryptoService.decodePayloadFromString("valid-token")).thenReturn(payload);
+        when(qrCryptoService.verifySignature(payload)).thenReturn(true);
+
+        assertThrows(RuntimeException.class, () ->
+                attendanceService.checkInStudent(request, "student", "127.0.0.1"));
+
+        verify(qrNonceService, never()).validateAndConsumeNonceForStudent(anyString(), anyString(), anyLong());
+        verify(attendanceRepository, never()).save(any());
+    }
 }

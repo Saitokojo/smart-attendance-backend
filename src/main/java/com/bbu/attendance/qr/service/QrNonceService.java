@@ -7,6 +7,7 @@ package com.bbu.attendance.qr.service;
  */
 public interface QrNonceService {
     void registerNonce(String nonce, Long sessionId, long ttlSeconds);
+    void assertNonceActive(String nonce);
     void validateAndConsumeNonce(String nonce);
     void validateAndConsumeNonceForStudent(String nonce, String studentIdentifier, long ttlSeconds);
 }
